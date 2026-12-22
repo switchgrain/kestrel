@@ -8,7 +8,7 @@ separately; nothing below is accepted until its slice is.
 | # | Slice | Outcome |
 | --- | --- | --- |
 | 1 | Logging | Lines reach the console and a log file, from any thread. Accepted 2026-12-22 |
-| 2 | Dependency rehearsal | SDL3 and Dear ImGui build from pinned sources; an empty window opens and closes cleanly |
+| 2 | Dependency rehearsal | SDL3 and Dear ImGui build from pinned sources; an empty window opens and closes cleanly. Accepted 2026-12-22 |
 | 3 | Host and docking | A dockspace with panes that can be dragged and docked; every initialisation failure is checked |
 | 4 | Theme and fonts | V1's colours and Geist fonts through FreeType, dark and light |
 | 5 | Kestrel's own frame | The borderless window with V1's title bar and a status bar |
@@ -32,6 +32,15 @@ separately; nothing below is accepted until its slice is.
    generator that writes the C++ header, which is committed. The generator is expected to grow.
 6. **The docking layout is kept in a file in the settings folder** until projects exist. V1 keeps it in
    the project; this is a temporary difference.
+
+7. **The code is plain C++, closer to C and Odin than to idiomatic modern C++** (2026-12-22). The first
+   two slices were written with move-only owner classes, a custom deleter and a compile-time template in
+   the log. The owner could not read them, and understanding the code is the point of the rewrite. The
+   rules are in "Plain C++ first" in `docs/coding-style.md` and the reviewers' priorities in "Reviewing"
+   in `AGENTS.md`. The existing code was rewritten to them: cleanup is `KESTREL_DEFER` beside the
+   acquisition, the log is called through macros, and the `Video` and `Window` classes are gone.
+   Removed with them, knowingly: handling of a formatter that throws, of a folder named `kestrel.log`,
+   and of two fallback log names chosen in the same millisecond.
 
 ## What V1 does, for reference
 
@@ -57,3 +66,16 @@ Left open, by agreement:
 
 Round 1 of the review ran on Opus 5.6. Round 2 was Codex with `gpt-6.3-astra`; it could not run the tests
 in its sandbox, so its findings came from reading the code, and each was checked against the code.
+
+## Slice 2, dependency rehearsal: what was accepted
+
+The owner accepted slice 2, the plain C++ rewrite of slices 1 and 2, and the cleanup after an independent
+review, on 2026-12-22.
+
+Left open, by agreement:
+
+- Nothing was run on a display scaled above 100 %, so the window's scaling and fitting were only read.
+- No automated test closes the window by hand, or makes video or window creation fail.
+- The event loop wakes every 100 ms when idle. Slice 3 replaces it with V1's pacing.
+- Kestrel needs Windows 10 version 1903 or later, for the UTF-8 manifest.
+- The plain C++ rewrite was reviewed independently for the owner and not through the two review rounds.
