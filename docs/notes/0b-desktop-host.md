@@ -15,7 +15,7 @@ separately; nothing below is accepted until its slice is.
 | 4b | Fonts | The Geist and Noto fonts through FreeType, sized as V1 sizes them. Accepted 2026-12-22 |
 | 4c | Switching and scale | The theme switched while running; the style rebuilt when the display's scale changes. Accepted 2026-12-22 |
 | 5a | Icons | The design system's 182 icons, cut into lines when building and drawn by Kestrel. Accepted 2026-12-22 |
-| 5b | Kestrel's own frame | The borderless window with V1's title bar, its buttons present but mostly idle, and a placeholder status bar |
+| 5b | Kestrel's own frame | The borderless window with V1's title bar, its buttons present but mostly idle, and a placeholder status bar. Accepted 2026-12-22 |
 | 5c | Drawing while resizing | The window redraws as its edge is dragged |
 | 6 | Shader fixture | One Slang shader compiled and drawn |
 | 7 | Headless and evidence | `--headless` starts with no window or GPU; screenshots in both themes; layout restored |
@@ -197,3 +197,35 @@ Left open, by agreement:
 Round 1 of the review ran on Opus 5.6 and found one Required fault: the line width was chosen from the
 size in real pixels. Round 2, Codex, accepted the C++, the build and all 182 icons, and held the
 generator on inputs it had not met; the ones that could draw a wrong picture are now refused or corrected.
+
+## Slice 5b, Kestrel's own frame: what was accepted
+
+The owner accepted slice 5b on 2026-12-22. Every button of V1's title bar is shown, at the owner's
+choice; theme, minimise, maximise or restore, and close work, and the rest are idle. The unit systems
+show SI as chosen and a click changes nothing, so that the bar does not suggest units that Kestrel does
+not have yet.
+
+The owner found that Win+Arrow did not snap the window as it does others. Dear ImGui's SDL backend
+sets SDL's `SDL_BORDERLESS_WINDOWED_STYLE` to off for windows of its own; SDL applied that to Kestrel's
+window the first time it was restored, and it lost its caption style. `run.cpp` sets it back on after the
+backend has started. The owner tried Win+Arrow again by hand and it works. An upgrade of Dear ImGui or
+SDL should be followed by the same try.
+
+Left open, by agreement:
+
+- A pane floated over the title bar cannot be grabbed by its title there: pressing it drags the whole
+  window. The pane still moves by its body. This belongs to Kestrel's own docking system.
+- The maximised size may be wrong on a second display larger than the primary one. Both displays here
+  are the same size, so it was not tried. V1 has the same arithmetic.
+- A taskbar set to hide itself may not slide out over a maximised Kestrel. Not tried.
+- The window's last picture stretches while an edge is dragged. That is slice 5c.
+- The logo's generator does not check for a transform on the bird or an outline with no area; the logo
+  is one fixed file.
+- No test covers the buttons' registration for the hit test, the carrying out of what they ask for, or
+  the maximised size. Those were checked by running Kestrel and by the owner's hand.
+
+Round 1 of the review ran on Opus 5.6 and found nothing Required; its recommendations gave the window a
+smallest size, took the Windows subclass off when the window is destroyed, and logged a refused minimise
+or maximise. Round 2, Codex, held the slice on two findings: the smallest size did not follow a change
+of the display's scale, which is fixed, and the logo's ground was drawn with arithmetic that another
+logo could break, which is now the tile drawn again and clipped.
