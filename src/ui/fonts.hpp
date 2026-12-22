@@ -21,6 +21,10 @@ namespace kestrel::ui {
 void push_text(Text style);
 void pop_text();
 
+// The same as push_text, in the style's font but at another size, in logical pixels as CSS gives
+// one. For text whose size follows something else, such as the logo's wordmark.
+void push_text_sized(Text style, float size);
+
 // A text style's size as Dear ImGui must be asked for it, in logical pixels.
 //
 // The design system gives a size as CSS does, by the font's em. Dear ImGui with FreeType sizes a

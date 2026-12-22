@@ -2,6 +2,7 @@
 
 // One frame of Kestrel: build the interface with Dear ImGui, draw it and present it.
 
+#include "app/title_bar.hpp"
 #include "ui/tokens.hpp"
 
 struct SDL_Window;
@@ -17,8 +18,8 @@ namespace kestrel::app {
 // the window has no picture to draw into, minimised for instance, nothing is presented and that
 // is success.
 //
-// `wanted_theme` holds the theme in use. The interface sets it to the other one when the person
-// chooses that; the caller applies it after this returns.
-[[nodiscard]] bool draw_frame(SDL_Window* window, SDL_GPUDevice* device, ui::Theme* wanted_theme);
+// `theme` is the theme in use. What the person asks for in the title bar is put in `requests`;
+// the caller carries it out after this returns.
+[[nodiscard]] bool draw_frame(SDL_Window* window, SDL_GPUDevice* device, ui::Theme theme, TitleBarRequests* requests);
 
 } // namespace kestrel::app

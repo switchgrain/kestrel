@@ -3,6 +3,7 @@
 #include "base/log.hpp"
 #include "ui/fonts.hpp"
 #include "ui/icons.hpp"
+#include "ui/theme.hpp"
 
 #include <SDL3/SDL_gpu.h>
 #include <imgui.h>
@@ -77,22 +78,10 @@ void build_default_layout(ImGuiID dock_space, ImVec2 size) {
 
 // Until the document area has documents, it shows what is running and the design system's text
 // styles, with the Greek and the arrows that come from the fallback fonts.
-void build_text_sample(SDL_GPUDevice* device, ui::Theme* wanted_theme) {
+void build_text_sample(SDL_GPUDevice* device) {
     ui::push_text(ui::Text::display);
     ImGui::Text("Kestrel %s", KESTREL_VERSION);
     ui::pop_text();
-
-    // Stands in for the title bar's theme button until Kestrel has a title bar.
-    // Both buttons show the theme this frame is drawn in, read once: reading it again after the
-    // first button changed it would leave neither selected for a frame.
-    const ui::Theme theme = *wanted_theme;
-    if (ImGui::RadioButton("Dark", theme == ui::Theme::dark)) {
-        *wanted_theme = ui::Theme::dark;
-    }
-    ImGui::SameLine();
-    if (ImGui::RadioButton("Light", theme == ui::Theme::light)) {
-        *wanted_theme = ui::Theme::light;
-    }
 
     ImGui::Text("Dear ImGui %s, drawn by SDL's %s backend", IMGUI_VERSION, SDL_GetGPUDeviceDriver(device));
 
@@ -137,9 +126,36 @@ void build_icon_sheet() {
     }
 }
 
+// A bar across the foot of the window. It will show what Kestrel is doing; for now, that it is ready.
+void build_status_bar() {
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ui::SPACE_3 * scale, 0.0F));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ui::colour(ui::Colour::bg_app));
+    const float height = ui::SIZE_STATUSBAR * scale;
+    const bool is_open =
+        ImGui::BeginViewportSideBar("##status bar", ImGui::GetMainViewport(), ImGuiDir_Down, height, flags);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+    if (is_open) {
+        ui::push_text(ui::Text::caption);
+        ImGui::SetCursorPosY((height - ImGui::GetFontSize()) / 2.0F);
+        ImGui::TextColored(ui::colour(ui::Colour::ink_muted), "Ready");
+        ui::pop_text();
+    }
+    ImGui::End();
+}
+
 } // namespace
 
-void build_interface(SDL_GPUDevice* device, ui::Theme* wanted_theme) {
+void build_interface(SDL_GPUDevice* device, const WindowState& window, TitleBarRequests* requests) {
+    // The two bars come first: each takes its room from the window, and the dock space fills
+    // what they leave.
+    build_title_bar(window.theme, window.is_maximized, window.has_focus, requests);
+    build_status_bar();
+
     // The dock space fills the window. Its layout is built the first time, when Dear ImGui does
     // not know it yet; after that it is whatever the person has dragged it into.
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -153,7 +169,7 @@ void build_interface(SDL_GPUDevice* device, ui::Theme* wanted_theme) {
         // End is required even when Begin returns false, as it does for a hidden tab.
         if (ImGui::Begin(pane.title)) {
             if (pane.dock == Dock::document) {
-                build_text_sample(device, wanted_theme);
+                build_text_sample(device);
                 ImGui::Separator();
                 build_icon_sheet();
             } else {

@@ -15,7 +15,10 @@ namespace kestrel::ui {
 // Draws an icon into `draw_list` with its top left corner at `at`, in the window's real pixels.
 // `size` is the icon's width and height in logical pixels; it is drawn larger by the display's
 // scale. Lines are the design system's width for that size.
-void draw_icon(ImDrawList* draw_list, Icon icon, ImVec2 at, float size, ImU32 colour);
+//
+// `line_width`, in real pixels, replaces the design system's width when it is above zero: the
+// window's own buttons are drawn with hairlines.
+void draw_icon(ImDrawList* draw_list, Icon icon, ImVec2 at, float size, ImU32 colour, float line_width = 0.0F);
 
 // An icon as an item in the current window, like ImGui::Text: it takes its place in the layout.
 // `size` is in logical pixels and follows the display's scale.

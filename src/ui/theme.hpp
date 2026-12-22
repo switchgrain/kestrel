@@ -19,6 +19,9 @@ void apply_theme(Theme theme, float scale);
 // A colour in the theme last given to apply_theme; dark before any call.
 [[nodiscard]] ImVec4 colour(Colour colour);
 
+// The same, packed as Dear ImGui's drawing functions take a colour.
+[[nodiscard]] ImU32 colour_u32(Colour colour);
+
 // A colour in a named theme.
 [[nodiscard]] ImVec4 colour_in(Theme theme, Colour colour);
 

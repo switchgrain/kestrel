@@ -201,7 +201,12 @@ class WhatIsWritten(unittest.TestCase):
     def test_icons_lines_and_points_are_indexed_in_order(self):
         first = generate.icon_lines(svg("M6 9l6 6 6-6"))
         second = generate.icon_lines(svg("M6 6l12 12M18 6L6 18"))
-        header, source = generate.generate([("chevron", first), ("case_", second)])
+        logo = {"radius": 7.5, "ground_top": 25.5, "bird": [(16.0, 6.0), (30.5, 4.6), (1.5, 4.6)]}
+        header, source = generate.generate([("chevron", first), ("case_", second)], logo)
+        self.assertIn("inline constexpr float LOGO_RADIUS = 7.5F;", header)
+        self.assertIn("inline constexpr float LOGO_GROUND_TOP = 25.5F;", header)
+        self.assertIn("inline constexpr int LOGO_BIRD_POINTS = 3;", header)
+        self.assertIn("const float LOGO_BIRD[LOGO_BIRD_POINTS][2] = {\n    {16.0F, 6.0F},", source)
         self.assertIn("    chevron,\n    case_,\n", header)
         self.assertIn("inline constexpr int ICON_COUNT = 2;", header)
         self.assertIn("inline constexpr int ICON_MOST_POINTS = 3;", header)
@@ -215,6 +220,26 @@ class WhatIsWritten(unittest.TestCase):
         self.assertEqual(len(files), 182)
         for path in files:
             generate.icon_lines(path.read_text(encoding="utf-8"))
+
+
+class Logo(unittest.TestCase):
+    def test_the_design_systems_logo_is_read(self):
+        logo = generate.logo_shapes(generate.LOGO.read_text(encoding="utf-8"))
+        self.assertEqual((logo["radius"], logo["ground_top"]), (7.5, 25.5))
+        self.assertEqual(len(logo["bird"]), 20)
+        self.assertEqual(logo["bird"][0], (16, 6))  # the top of its head
+        # The bird is the same on both sides of the middle of the tile.
+        mirrored = sorted((round(32 - x, 4), y) for x, y in logo["bird"])
+        self.assertEqual(mirrored, sorted((round(x, 4), y) for x, y in logo["bird"]))
+
+    def test_a_logo_in_another_form_is_refused(self):
+        with self.assertRaises(generate.IconError):
+            generate.logo_shapes('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M0 0h5"/></svg>')
+        # The real logo on another grid: nothing else about it is wrong.
+        real = generate.LOGO.read_text(encoding="utf-8")
+        self.assertIn('viewBox="0 0 32 32"', real)
+        with self.assertRaises(generate.IconError):
+            generate.logo_shapes(real.replace('viewBox="0 0 32 32"', 'viewBox="0 0 24 24"'))
 
 
 if __name__ == "__main__":

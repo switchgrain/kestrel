@@ -1,3 +1,4 @@
+#include "app/app_tests.hpp"
 #include "app/arguments.hpp"
 #include "support/check.hpp"
 
@@ -125,7 +126,7 @@ void an_argument_given_twice_is_refused() {
 
 } // namespace
 
-int main() {
+void test_arguments() {
     no_arguments_give_the_defaults();
     the_arguments_are_read_in_either_order();
     each_level_has_its_name();
@@ -135,5 +136,4 @@ int main() {
     each_theme_has_its_name();
     a_missing_value_is_refused();
     an_argument_given_twice_is_refused();
-    return kestrel::test::exit_code();
 }

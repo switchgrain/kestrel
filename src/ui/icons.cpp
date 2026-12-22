@@ -4,12 +4,12 @@
 
 namespace kestrel::ui {
 
-void draw_icon(ImDrawList* draw_list, Icon icon, ImVec2 at, float size, ImU32 colour) {
+void draw_icon(ImDrawList* draw_list, Icon icon, ImVec2 at, float size, ImU32 colour, float line_width) {
     // The icons are drawn on a 24 by 24 grid with lines 1.75 units wide. At a size of 24 and
     // above the design system thins them to 1.5. That rule is about the logical size: a 16 pixel
     // icon on a display at 150 % is 24 real pixels and keeps its 1.75.
     const float unit = size * ImGui::GetStyle().FontScaleDpi / 24.0F;
-    const float width = (size >= 24.0F ? 1.5F : 1.75F) * unit;
+    const float width = line_width > 0.0F ? line_width : (size >= 24.0F ? 1.5F : 1.75F) * unit;
 
     const IconShape& shape = ICONS[static_cast<int>(icon)];
     for (int index = 0; index < shape.line_count; index += 1) {

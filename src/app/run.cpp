@@ -2,9 +2,11 @@
 
 #include "app/arguments.hpp"
 #include "app/frame.hpp"
+#include "app/title_bar.hpp"
 #include "base/defer.hpp"
 #include "base/log.hpp"
 #include "base/types.hpp"
+#include "platform/frame.hpp"
 #include "platform/places.hpp"
 #include "ui/fonts.hpp"
 #include "ui/theme.hpp"
@@ -12,6 +14,7 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gpu.h>
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_rect.h>
@@ -77,7 +80,8 @@ SDL_Window* create_window() {
     // Hidden until the first frame has been attempted, so that it does not appear before Kestrel
     // can draw. The first picture may still be only the background.
     SDL_Window* window = SDL_CreateWindow("Kestrel", width, height,
-                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
+                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN |
+                                              SDL_WINDOW_BORDERLESS);
     if (window == nullptr) {
         KESTREL_ERROR("Could not create the window: {}", SDL_GetError());
         return nullptr;
@@ -90,6 +94,18 @@ SDL_Window* create_window() {
 float display_scale(SDL_Window* window) {
     const float scale = SDL_GetWindowDisplayScale(window);
     return scale > 0.0F ? scale : 1.0F;
+}
+
+// Stops the window being made smaller than its title bar needs: narrower than this, the bar's two
+// groups of buttons run into each other and the window's own buttons are covered. The size
+// follows the display's scale, so this is called again when that changes.
+void set_smallest_size(SDL_Window* window) {
+    constexpr float NARROWEST = 640.0F;
+    constexpr float SHORTEST = 360.0F;
+    const float scale = display_scale(window);
+    if (!SDL_SetWindowMinimumSize(window, static_cast<int>(NARROWEST * scale), static_cast<int>(SHORTEST * scale))) {
+        KESTREL_WARNING("Could not set the window's smallest size: {}", SDL_GetError());
+    }
 }
 
 // Draws frames and handles events until the window is closed, or for `frames` turns. `theme` is
@@ -117,6 +133,7 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
             if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) {
                 const float scale = display_scale(window);
                 ui::apply_theme(theme, scale);
+                set_smallest_size(window);
                 KESTREL_INFO("The display's scale is now {} %", static_cast<int>(scale * 100.0F));
             }
             frames_owed = FRAMES_AFTER_INPUT;
@@ -126,17 +143,28 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
             break; // closed: no frame for a window that is going away
         }
 
-        // The interface may ask for the other theme while it is being built. The whole style must
-        // not be replaced in the middle of a frame, so it is applied here, once the frame is
-        // finished.
-        ui::Theme wanted_theme = theme;
-        if (!draw_frame(window, device, &wanted_theme)) {
+        // What the person asked for in the title bar is carried out here, once the frame is
+        // finished: the whole style must not be replaced in the middle of one.
+        TitleBarRequests requests;
+        if (!draw_frame(window, device, theme, &requests)) {
             return false;
         }
-        if (wanted_theme != theme) {
-            theme = wanted_theme;
+        if (requests.switch_theme) {
+            theme = theme == ui::Theme::dark ? ui::Theme::light : ui::Theme::dark;
             ui::apply_theme(theme, display_scale(window));
             frames_owed = FRAMES_AFTER_INPUT;
+        }
+        if (requests.minimize && !SDL_MinimizeWindow(window)) {
+            KESTREL_WARNING("Could not minimise the window: {}", SDL_GetError());
+        }
+        if (requests.toggle_maximize) {
+            const bool is_maximized = (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) != 0;
+            if (!(is_maximized ? SDL_RestoreWindow(window) : SDL_MaximizeWindow(window))) {
+                KESTREL_WARNING("Could not {} the window: {}", is_maximized ? "restore" : "maximise", SDL_GetError());
+            }
+        }
+        if (requests.close) {
+            running = false;
         }
         if (turns == 0) {
             SDL_ShowWindow(window);
@@ -209,6 +237,17 @@ int start_and_run(std::span<const std::string_view> arguments) {
     }
     KESTREL_DEFER { SDL_DestroyWindow(window); };
 
+    // The window has no frame of Windows' own; Kestrel's title bar is its frame. Without the hit
+    // test the window could not be moved or resized, so Kestrel does not start without it.
+    if (!use_title_bar_as_frame(window)) {
+        KESTREL_ERROR("Could not make the title bar the window's frame: {}", SDL_GetError());
+        return EXIT_FAILED;
+    }
+    if (!platform::keep_maximized_to_work_area(window)) {
+        KESTREL_WARNING("A maximised window may reach past the screen: Windows refused the change that prevents it");
+    }
+    set_smallest_size(window);
+
     // The GPU device. Kestrel's shaders will be SPIR-V for Vulkan and DXIL for Direct3D 12; Dear
     // ImGui's own are DXBC on Direct3D 12. SDL picks the backend; SDL_GPU_DRIVER overrides it.
     // A debug build asks for the GPU's validation; what SDL reports of it arrives through
@@ -257,6 +296,13 @@ int start_and_run(std::span<const std::string_view> arguments) {
         return EXIT_FAILED;
     }
     KESTREL_DEFER { ImGui_ImplSDL3_Shutdown(); };
+
+    // Dear ImGui's backend has just told SDL to give frameless windows a bare style, for windows
+    // of its own that Kestrel does not use. SDL applies that to Kestrel's window the next time it
+    // is restored, and Windows then stops snapping it to the screen's edges like other windows.
+    if (!SDL_SetHint("SDL_BORDERLESS_WINDOWED_STYLE", "1")) {
+        KESTREL_WARNING("The window may not snap to the screen's edges: {}", SDL_GetError());
+    }
 
     ImGui_ImplSDLGPU3_InitInfo drawing = {};
     drawing.Device = device;

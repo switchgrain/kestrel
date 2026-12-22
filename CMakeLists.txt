@@ -42,9 +42,14 @@ kestrel_first_party(kestrel_base)
 # --- platform: what Kestrel asks of the operating system, through SDL3.
 add_library(kestrel_platform STATIC
     src/platform/places.cpp
+    src/platform/frame.hpp
+    src/platform/frame_windows.cpp
     src/platform/places.hpp
 )
-target_link_libraries(kestrel_platform PUBLIC kestrel_base PRIVATE SDL3::SDL3)
+# The two definitions trim windows.h: no rarely used parts, and no min and max macros, which
+# break std::min and std::max. comctl32 has SetWindowSubclass, which frame_windows.cpp uses.
+target_compile_definitions(kestrel_platform PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(kestrel_platform PUBLIC kestrel_base PRIVATE SDL3::SDL3 comctl32)
 kestrel_first_party(kestrel_platform)
 
 # The fonts in assets/fonts, written as C++ data by tools/fonts/generate.py whenever a font or the
@@ -70,6 +75,7 @@ add_custom_command(
 # that the generated data depends on: adding or removing an icon then rebuilds it.
 set(icon_data_folder "${CMAKE_BINARY_DIR}/generated/icons")
 file(GLOB icon_files CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/design/icons/*.svg")
+list(APPEND icon_files "${PROJECT_SOURCE_DIR}/assets/design/logo/kestrel-icon.svg")
 file(GENERATE OUTPUT "${icon_data_folder}/icon_list.txt" CONTENT "${icon_files}")
 add_custom_command(
     OUTPUT "${icon_data_folder}/icon_data.cpp" "${icon_data_folder}/icon_data.hpp"
@@ -87,7 +93,11 @@ add_library(kestrel_ui STATIC
     src/ui/fonts.cpp
     src/ui/fonts.hpp
     src/ui/icons.cpp
+    src/ui/buttons.cpp
+    src/ui/buttons.hpp
     src/ui/icons.hpp
+    src/ui/logo.cpp
+    src/ui/logo.hpp
     src/ui/theme.cpp
     src/ui/theme.hpp
     src/ui/tokens.hpp
@@ -109,6 +119,8 @@ add_library(kestrel_app STATIC
     src/app/interface.hpp
     src/app/run.cpp
     src/app/run.hpp
+    src/app/title_bar.cpp
+    src/app/title_bar.hpp
 )
 target_link_libraries(kestrel_app PUBLIC kestrel_base kestrel_ui PRIVATE kestrel_platform imgui SDL3::SDL3)
 target_compile_definitions(kestrel_app PRIVATE KESTREL_VERSION="${PROJECT_VERSION}")
@@ -136,11 +148,14 @@ kestrel_first_party(kestrel_base_tests)
 add_test(NAME base COMMAND kestrel_base_tests)
 
 add_executable(kestrel_app_tests
+    tests/app/app_tests.cpp
+    tests/app/app_tests.hpp
     tests/app/arguments_test.cpp
+    tests/app/title_bar_test.cpp
     tests/support/check.hpp
 )
 target_include_directories(kestrel_app_tests PRIVATE tests)
-target_link_libraries(kestrel_app_tests PRIVATE kestrel_app)
+target_link_libraries(kestrel_app_tests PRIVATE kestrel_app SDL3::SDL3)
 kestrel_first_party(kestrel_app_tests)
 add_test(NAME app COMMAND kestrel_app_tests)
 

@@ -31,6 +31,10 @@ ImVec4 colour(Colour colour) {
     return colour_in(theme_in_use, colour);
 }
 
+ImU32 colour_u32(Colour colour) {
+    return ImGui::GetColorU32(ui::colour(colour));
+}
+
 void apply_theme(Theme theme, float scale) {
     theme_in_use = theme;
 

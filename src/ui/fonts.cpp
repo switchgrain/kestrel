@@ -89,6 +89,11 @@ void push_text(Text style) {
     ImGui::PushFont(faces[face_of(style)].font, text_pixels(style));
 }
 
+void push_text_sized(Text style, float size) {
+    const Face& face = faces[face_of(style)];
+    ImGui::PushFont(face.font, size * face.geist->line_per_em);
+}
+
 void pop_text() {
     ImGui::PopFont();
 }

@@ -63,9 +63,9 @@ and build again. Nothing detects those changes.
 | `cmake/` | The toolchain pin, the first-party compiler options, the toolchain checks with their probe programs, and `dependencies.cmake`, the record of every dependency |
 | `third_party/` | Vendored code, exactly as upstream published it |
 | `src/base/` | Number types, the `Result` error convention, checked arithmetic, the log |
-| `src/platform/` | What Kestrel asks of the operating system, through SDL3: the settings folder |
+| `src/platform/` | What Kestrel asks of the operating system: the settings folder through SDL3, and in `frame_windows.cpp`, the one Windows-only file, maximising without covering the taskbar |
 | `src/ui/` | The design system as Dear ImGui sees it: the generated tokens and the theme |
-| `assets/design/` | The design system's own files, copied in: `tokens.json` and the 182 icons |
+| `assets/design/` | The design system's own files, copied in: `tokens.json`, the 182 icons and the logo |
 | `assets/fonts/` | Geist, Geist Mono and the Noto fallbacks, with their licences. The build writes the fonts, not the licences, into the program |
 | `src/app/` | The command line, start-up and the event loop, and the executable's `main` |
 | `tests/` | A folder for each module under `src/` that has tests, and `support/` for the test harness |

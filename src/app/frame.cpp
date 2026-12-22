@@ -7,17 +7,24 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_pixels.h>
+#include <SDL3/SDL_video.h>
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
 
 namespace kestrel::app {
 
-bool draw_frame(SDL_Window* window, SDL_GPUDevice* device, ui::Theme* wanted_theme) {
+bool draw_frame(SDL_Window* window, SDL_GPUDevice* device, ui::Theme theme, TitleBarRequests* requests) {
     ImGui_ImplSDLGPU3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
-    build_interface(device, wanted_theme);
+    const SDL_WindowFlags window_flags = SDL_GetWindowFlags(window);
+    const WindowState state = {
+        .theme = theme,
+        .is_maximized = (window_flags & SDL_WINDOW_MAXIMIZED) != 0,
+        .has_focus = (window_flags & SDL_WINDOW_INPUT_FOCUS) != 0,
+    };
+    build_interface(device, state, requests);
     ImGui::Render();
     ImDrawData* draw_data = ImGui::GetDrawData();
 

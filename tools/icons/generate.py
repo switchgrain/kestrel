@@ -2,7 +2,8 @@
 
     python tools/icons/generate.py <folder to write into>
 
-It writes icon_data.hpp and icon_data.cpp. Each icon is an SVG file from the design system, drawn
+It writes icon_data.hpp and icon_data.cpp, which also hold the shapes of the logo in
+assets/design/logo. Each icon is an SVG file from the design system, drawn
 on a 24 by 24 grid as lines 1.75 units wide with round ends. A GPU draws straight edges, so every
 curve in a path is cut here into short straight pieces, close enough to the curve that the
 difference cannot be seen. Kestrel then only draws lines: it has no SVG reader of its own.
@@ -19,6 +20,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 ICONS = Path(__file__).resolve().parents[2] / "assets" / "design" / "icons"
+LOGO = Path(__file__).resolve().parents[2] / "assets" / "design" / "logo" / "kestrel-icon.svg"
 
 # How far a straight piece may stray from the curve it stands for, in grid units: about a
 # hundredth of a pixel on a 16-pixel icon. The points are then written to four decimal places,
@@ -363,8 +365,40 @@ struct IconShape {
 """
 
 
-def generate(icons):
-    """The text of icon_data.hpp and icon_data.cpp for (name, lines) pairs."""
+def logo_shapes(svg):
+    """The logo's shapes: its tile's corner radius, where its ground starts, and its bird's outline.
+
+    The logo is drawn on a 32 by 32 grid: a blue tile with rounded corners, a sand-coloured ground
+    across its foot, and a white bird. The file gives the tile as a rounded rectangle that clips
+    two plain ones, and the bird as a path of straight lines. Its colours are the brand colours
+    in the design tokens, which is where Kestrel takes them from.
+    """
+    try:
+        root = ElementTree.fromstring(svg)
+    except ElementTree.ParseError as failure:
+        raise IconError(f"it is not well-formed XML: {failure}") from failure
+    if root.get("viewBox") != "0 0 32 32":
+        raise IconError(f"its viewBox is '{root.get('viewBox')}', not '0 0 32 32'")
+
+    tile = root.find(f"{SVG_NAMESPACE}defs/{SVG_NAMESPACE}clipPath/{SVG_NAMESPACE}rect")
+    rectangles = root.findall(f"{SVG_NAMESPACE}g/{SVG_NAMESPACE}rect")
+    birds = root.findall(f"{SVG_NAMESPACE}path")
+    if tile is None or len(rectangles) != 2 or len(birds) != 1:
+        raise IconError("it is not a clipped tile, a ground and one bird, the form this script knows")
+    if (tile.get("width"), tile.get("height")) != ("32", "32") or rectangles[1].get("width") != "32":
+        raise IconError("its tile or its ground does not span the 32 by 32 grid")
+
+    lines = path_lines(birds[0].get("d", ""))
+    if len(lines) != 1 or not lines[0][1]:
+        raise IconError("its bird is not one closed outline")
+    bird = lines[0][0]
+    if math.dist(bird[0], bird[-1]) < 1e-9:
+        bird = bird[:-1]
+    return {"radius": float(tile.get("rx")), "ground_top": float(rectangles[1].get("y")), "bird": bird}
+
+
+def generate(icons, logo):
+    """The text of icon_data.hpp and icon_data.cpp for (name, lines) pairs and the logo's shapes."""
     header = [HEADER, "// An icon of the design system, by its file's name.\n", "enum class Icon {\n"]
     header.extend(f"    {name},\n" for name, _ in icons)
     header.append("};\n")
@@ -388,7 +422,13 @@ def generate(icons):
     header.append("extern const IconShape ICONS[ICON_COUNT];\n")
     header.append("extern const char* const ICON_NAMES[ICON_COUNT];\n")
     header.append("extern const IconLine ICON_LINES[];\n")
-    header.append("extern const float ICON_POINTS[][2];\n")
+    header.append("extern const float ICON_POINTS[][2];\n\n")
+    header.append("// The logo, on a 32 by 32 grid: the radius of its tile's corners, where its ground starts\n")
+    header.append("// below the top, and its bird's outline, which is not convex.\n")
+    header.append(f"inline constexpr float LOGO_RADIUS = {logo['radius']}F;\n")
+    header.append(f"inline constexpr float LOGO_GROUND_TOP = {logo['ground_top']}F;\n")
+    header.append(f"inline constexpr int LOGO_BIRD_POINTS = {len(logo['bird'])};\n")
+    header.append("extern const float LOGO_BIRD[LOGO_BIRD_POINTS][2];\n")
     header.append("\n} // namespace kestrel::ui\n")
 
     source = [
@@ -413,6 +453,10 @@ def generate(icons):
         *(f"    {{{round(x, 4)}F, {round(y, 4)}F}}," for x, y in points),
         "};",
         "",
+        "const float LOGO_BIRD[LOGO_BIRD_POINTS][2] = {",
+        *(f"    {{{round(x, 4)}F, {round(y, 4)}F}}," for x, y in logo["bird"]),
+        "};",
+        "",
         "} // namespace kestrel::ui",
         "",
     ]
@@ -435,7 +479,12 @@ def main(arguments):
         except (OSError, ValueError, OverflowError, IconError) as failure:
             print(f"icons: {path.name}: {failure}", file=sys.stderr)
             return 1
-    header, source = generate(icons)
+    try:
+        logo = logo_shapes(LOGO.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError, IconError) as failure:
+        print(f"icons: {LOGO.name}: {failure}", file=sys.stderr)
+        return 1
+    header, source = generate(icons, logo)
 
     folder = Path(arguments[0])
     folder.mkdir(parents=True, exist_ok=True)
