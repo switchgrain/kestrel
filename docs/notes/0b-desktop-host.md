@@ -11,7 +11,9 @@ separately; nothing below is accepted until its slice is.
 | 2 | Dependency rehearsal | SDL3 and Dear ImGui build from pinned sources; an empty window opens and closes cleanly. Accepted 2026-12-22 |
 | 3a | GPU device and Dear ImGui | Dear ImGui is drawn into the window through SDL GPU; every initialisation failure is checked. Accepted 2026-12-22 |
 | 3b | Docking | A dockspace with panes that can be dragged and docked. Accepted 2026-12-22 |
-| 4 | Theme and fonts | V1's colours and Geist fonts through FreeType, dark and light |
+| 4a | Design tokens | Every token generated from the design system's file and applied as the theme, dark and light. Accepted 2026-12-22 |
+| 4b | Fonts | The Geist and Noto fonts through FreeType, sized as V1 sizes them |
+| 4c | Switching and scale | The theme switched while running; the style rebuilt when the display's scale changes |
 | 5 | Kestrel's own frame | The borderless window with V1's title bar and a status bar |
 | 6 | Shader fixture | One Slang shader compiled and drawn |
 | 7 | Headless and evidence | `--headless` starts with no window or GPU; screenshots in both themes; layout restored |
@@ -119,3 +121,20 @@ Left open, by agreement:
 Round 1 of the review ran on Opus 5.6 and found nothing Required; it removed three guards that protected
 nothing. Round 2, Codex, found nothing Required in the C++ and one Required fault in the capture script,
 which was fixed.
+
+## Slice 4a, design tokens: what was accepted
+
+The owner accepted slice 4a on 2026-12-22. At his choice the generator covers the whole token file in
+one go, including the shadows, easing curves and z-order that came from the design system's CSS and that
+nothing uses yet.
+
+Left open, by agreement:
+
+- The document area is drawn in the panel colour; V1 draws documents on the lighter viewport colour.
+  That waits for Kestrel's own pane headers.
+- The generator does not reject duplicate keys inside the JSON file, or a font name containing a comma.
+- No automated test shows that `--theme` reaches the window; both themes were looked at in pictures.
+
+Round 1 of the review ran on Opus 5.6 and found one Required fault, a generated comment that gave the
+order of a shadow's layers backwards. Round 2, Codex, accepted the C++ and found no wrong value; it held
+the generator on five kinds of malformed input, all of which it now refuses.
