@@ -1,0 +1,2 @@
+# An issue is always a work item or a defect, so that each has an outcome and a "Done when" list.
+blank_issues_enabled: false
