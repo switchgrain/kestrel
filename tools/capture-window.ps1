@@ -21,6 +21,7 @@ using System.Runtime.InteropServices;
 public class KestrelCapture {
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr deviceContext, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     public struct Rect { public int Left, Top, Right, Bottom; }
 }
 "@
@@ -31,8 +32,18 @@ New-Item -ItemType Directory -Force $outFolder | Out-Null
 $outPath = Join-Path (Resolve-Path $outFolder).Path (Split-Path -Leaf $Out)
 $settings = Join-Path (Resolve-Path $outFolder).Path "settings"
 
+# Without this, Windows reports the window's size in scaled units on a display above 100 %, and the
+# picture is cropped.
+[KestrelCapture]::SetProcessDPIAware() | Out-Null
+
+# An old picture must not pass for a new one if saving fails. This stops here if the old file is
+# open in a program that will not let it go. LiteralPath: a name such as shot[a].png is otherwise
+# read as a pattern and would delete shota.png.
+if (Test-Path -LiteralPath $outPath) { Remove-Item -LiteralPath $outPath -ErrorAction Stop }
+
 $kestrel = Start-Process -FilePath $exePath -ArgumentList "--settings-folder `"$settings`"" -PassThru `
     -RedirectStandardError (Join-Path $outFolder "console.txt")
+$handle = $kestrel.Handle # PowerShell only reports the exit code of a process whose handle it has read
 Start-Sleep -Seconds $WaitSeconds
 $kestrel.Refresh()
 if ($kestrel.HasExited -or $kestrel.MainWindowHandle -eq [IntPtr]::Zero) {
@@ -60,8 +71,8 @@ if (-not $kestrel.WaitForExit(5000)) {
     Write-Error "Kestrel did not close when asked and was stopped."
     exit 1
 }
-if (-not $captured) {
-    Write-Error "Windows could not capture the window."
+if (-not $captured -or -not (Test-Path -LiteralPath $outPath)) {
+    Write-Error "The picture of the window could not be taken or saved."
     exit 1
 }
 Write-Output "Saved $outPath; Kestrel exited with $($kestrel.ExitCode)."
