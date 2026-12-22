@@ -33,7 +33,7 @@ Aim for about 100–300 handwritten changed lines per review when natural; this 
 
 ## Coding and safety checklist
 
-- Follow the approved profile; prefer ordinary values, functions and straightforward loops. Use RAII and explicit ownership. Do not copy large data accidentally.
+- Follow the approved profile, plain C++ first: ordinary values, functions and straightforward loops, and cleanup written next to acquisition. Do not copy large data accidentally.
 - Explain every lifetime crossing a thread, frame, device, process or callback boundary. Never capture a borrowed span or reference in deferred work unless its lifetime is explicitly guaranteed.
 - All externally sourced sizes, indices and API statuses must be checked in release builds. Assertions are for established internal invariants.
 - Do not hide I/O in getters or draw code. Do not publish stale, failed, cancelled, unconverged or unvalidated scientific results as accepted.
@@ -41,6 +41,31 @@ Aim for about 100–300 handwritten changed lines per review when natural; this 
 - Prefer standard library facilities and pinned, proven dependencies over custom replacements. Do not add a new library just because its API looks convenient; explain cost and licensing/distribution implications.
 - Keep UI behavior and theme faithful to V1; record intentional differences. Unsupported functionality must be reported, not silently simulated.
 - Never commit credentials, machine-specific absolute paths, proprietary sample data without permission, or generated build outputs. Preserve third-party notices.
+
+## Reviewing
+
+This applies to every reviewer of Kestrel's code: a person, Claude, Codex or any other agent.
+
+Kestrel puts simplicity, correctness, performance and human comprehension above conventional C++ idiom. **Complexity is itself a defect.** [The coding style's "Plain C++ first"](docs/coding-style.md#plain-c-first) is what the code is held to, and a review that pushes code away from it has done harm.
+
+- Find concrete problems of correctness, lifetime, performance and maintainability.
+- Do not ask for a change because a more idiomatic, generic or modern C++ form exists.
+- Do not ask for an abstraction, a state or a check to serve a requirement that does not exist yet.
+- Do not ask for a movable or copyable resource owner unless the application moves or copies it.
+- Prefer explicit, application-level set-up and teardown for application-wide resources.
+- Prefer removing an unnecessary state or abstraction to adding machinery that manages it safely.
+- Do not recommend templates, concepts, perfect forwarding, type erasure or compile-time programming without a demonstrated need.
+- Do not require the type system to prevent every theoretically possible misuse of an internal function.
+- Ask of every suggestion whether it adds to what the owner must hold in mind to read the code. If it does, it needs a failure it prevents.
+- Report code that is more complicated than its job needs as a finding in its own right.
+
+Classify every finding:
+
+1. **Required:** a concrete correctness defect or a significant risk. Describe the realistic way it fails, with the input or state, and propose the simplest fix that is sufficient.
+2. **Recommended:** a real improvement to readability, performance or maintainability.
+3. **Optional:** a preference or an alternative.
+
+Optional findings never block acceptance. Where no defect is shown, accept straightforward, understandable code.
 
 ## Commits
 

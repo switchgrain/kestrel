@@ -15,9 +15,11 @@ Both skills run on the Opus 5.5 model, `simplify` first, so that `code-review` r
 be submitted.
 
 1. Run the `simplify` skill on the change. It looks for reuse, simplification, efficiency and code at
-   the wrong level, and applies what it finds. It does not hunt for bugs.
+   the wrong level, and applies what it finds. It does not hunt for bugs. Point it at "Plain C++ first"
+   in docs/coding-style.md: code more complicated than its job needs is what it is looking for.
 2. Run the `code-review` skill on the result. It looks for correctness bugs and broken rules from
-   AGENTS.md, and reports them. Check each finding against the code, then fix what holds.
+   AGENTS.md, and reports them, classified as AGENTS.md's "Reviewing" section says. Check each finding
+   against the code, then fix what holds.
 3. Keep every change inside the approved scope. Anything larger is a question for the owner.
 4. Build and run the checks again after either skill has led to a change, and format.
 
@@ -27,14 +29,23 @@ be submitted.
    branch. For work that Git cannot diff, such as files not yet tracked, use the plugin's `task` command
    without `--write` and a written brief. Never give Codex write access for a review.
 2. **Brief it with the sources, not the conclusion.** Name the policy documents, the roadmap step or
-   approved scope, and the files to review. Ask for findings with file and line, why each matters, the
-   smallest fix, and what was run against what was only read. Do not tell it what you think of the change.
+   approved scope, and the files to review. Tell it to review as AGENTS.md's "Reviewing" section says
+   and to classify each finding as Required, Recommended or Optional. Ask for file and line, the
+   realistic failure, the simplest sufficient fix, and what was run against what was only read. Do not
+   tell it what you think of the change.
 3. **Leave the model alone.** Codex uses the model and reasoning effort in the owner's own Codex
    settings. Name another only when the owner asks.
 4. **Check every finding against the code yourself.** A finding is a claim, not a fact. Reproduce it or
    read the lines it cites before repeating it.
 5. Fix what holds and falls inside the approved scope, then build and run the checks again. Bring
    anything larger to the owner as a question.
+
+### Acting on findings
+
+A fix is held to "Plain C++ first" like any other code. Fix a Required finding with the simplest change
+that is sufficient. Before fixing anything else, ask whether the fix makes the code harder to read; if it
+does, leave the code as it is and report the finding to the owner with that reason. A review round must
+never leave the code more complicated than it found it without the owner seeing why.
 
 ### What the owner is told
 

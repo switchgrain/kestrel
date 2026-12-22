@@ -16,7 +16,7 @@ Measure clean build, warm leaf-source rebuild, public-header rebuild and focused
 
 ## 2. Ownership and failure handling
 
-Every resource has a named owner, acquisition contract, permitted thread, and destruction path. Prefer value or move-only RAII ownership and explicit checked operations for fallible work. Use proven owners for raw native handles, and check partial initialization, moves and destruction order.
+Every resource has a named owner, acquisition contract, permitted thread, and destruction path. Follow "Plain C++ first" in the coding style: a resource that one function acquires is released by a `KESTREL_DEFER` on the next line; a resource that lives longer is owned by a class with a destructor that is neither copied nor moved, unless the application needs to transfer it. Use explicit checked operations for fallible work, and check partial initialization and destruction order.
 
 Document:
 - Is a pointer/view required, nullable, borrowed, owned or shared?
