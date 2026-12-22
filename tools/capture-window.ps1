@@ -42,6 +42,10 @@ $settings = Join-Path (Resolve-Path $outFolder).Path "settings"
 # read as a pattern and would delete shota.png.
 if (Test-Path -LiteralPath $outPath) { Remove-Item -LiteralPath $outPath -ErrorAction Stop }
 
+# The picture shows the default layout, not the one an earlier picture's run left.
+$layout = Join-Path $settings "layout.ini"
+if (Test-Path -LiteralPath $layout) { Remove-Item -LiteralPath $layout -ErrorAction Stop }
+
 $kestrel = Start-Process -FilePath $exePath -ArgumentList "--theme $Theme --settings-folder `"$settings`"" -PassThru `
     -RedirectStandardError (Join-Path $outFolder "console.txt")
 $handle = $kestrel.Handle # PowerShell only reports the exit code of a process whose handle it has read

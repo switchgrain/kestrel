@@ -3,6 +3,8 @@
 #   cmake -DEXPECT_EXIT=<code>          the exact exit code; CTest alone only tells zero from non-zero
 #         [-DEXPECT_FILE=<path>]        a file the run must write
 #         [-DEXPECT_TEXT_1=<text>]      text that file must contain; also _2 and _3
+#         [-DEXPECT_NO_TEXT=<text>]     text that file must not contain
+#         [-DREMOVE_FIRST=<path>]       a file or folder to remove before the run
 #         [-DEXPECT_NO_FILE=<path>]     a file or folder the run must not create
 #         -P run_and_expect.cmake -- <program> [arguments...]
 #
@@ -21,7 +23,7 @@ foreach(index RANGE ${last})
 endforeach()
 
 # What an earlier run left must not satisfy, or fail, this one.
-foreach(path IN ITEMS "${EXPECT_FILE}" "${EXPECT_NO_FILE}")
+foreach(path IN ITEMS "${REMOVE_FIRST}" "${EXPECT_FILE}" "${EXPECT_NO_FILE}")
     if(NOT path STREQUAL "")
         file(REMOVE_RECURSE "${path}")
         if(EXISTS "${path}")
@@ -49,6 +51,12 @@ if(DEFINED EXPECT_FILE)
             endif()
         endif()
     endforeach()
+    if(DEFINED EXPECT_NO_TEXT)
+        string(FIND "${content}" "${EXPECT_NO_TEXT}" position)
+        if(NOT position EQUAL -1)
+            message(FATAL_ERROR "${EXPECT_FILE} contains: ${EXPECT_NO_TEXT}\n${content}")
+        endif()
+    endif()
 endif()
 
 if(DEFINED EXPECT_NO_FILE AND EXISTS "${EXPECT_NO_FILE}")

@@ -67,7 +67,7 @@ and build again. Nothing detects those changes.
 | `src/ui/` | The design system as Dear ImGui sees it: the generated tokens and the theme |
 | `assets/design/` | The design system's own files, copied in: `tokens.json`, the 182 icons and the logo |
 | `assets/fonts/` | Geist, Geist Mono and the Noto fallbacks, with their licences. The build writes the fonts, not the licences, into the program |
-| `src/app/` | The command line, start-up and the event loop, the executable's `main`, and `shader_fixture.slang`, the one shader so far |
+| `src/app/` | The command line, start-up and the event loop, what is remembered between runs, the executable's `main`, and `shader_fixture.slang`, the one shader so far |
 | `tests/` | A folder for each module under `src/` that has tests, and `support/` for the test harness |
 | `tools/` | `with-msvc.cmd`, the build-environment wrapper, `capture-window.ps1`, which pictures the window, `tokens/`, the design-token generator, and `fonts/`, `icons/` and `shaders/`, which write the fonts, the icons and the compiled shaders as C++ data during the build |
 | `docs/` | Policy documents, and `notes/` for records such as the bootstrap report |
@@ -78,14 +78,20 @@ and build again. Nothing detects those changes.
 
 `task run` opens the window. The log goes to the console and to `kestrel.log` in the settings folder,
 `%APPDATA%\Kestrel V2`. If that file is in use by another Kestrel, this one writes to
-`kestrel.<UTC time>.log` beside it; if no file can be created, it runs with the console only.
+`kestrel.<UTC time>.log` beside it; if no file can be created, it runs with the console only and
+remembers nothing.
+
+Kestrel keeps two more files in that folder, and reads them at the next start: `settings.txt`, which
+holds the theme, and `layout.ini`, which holds where the panes are docked. Delete `layout.ini` to get
+the default layout back.
 
 | Argument | Does |
 | --- | --- |
 | `--log-level LEVEL` | `debug`, `info`, `warning` or `error`; `info` if absent |
-| `--theme THEME` | `dark` or `light`; `dark` if absent |
+| `--theme THEME` | `dark` or `light`; the theme of the last run if absent, and `dark` the first time |
 | `--settings-folder PATH` | Uses `PATH` for the settings and the log |
 | `--frames N` | Exits after `N` turns of the event loop, from 1 to 1000000, or sooner if the window is closed; for tests |
+| `--headless` | Starts with no window and no GPU. Nothing can drive Kestrel that way yet, so it logs that and exits |
 
 Kestrel exits with 0 on success, 1 when something it needed could not be started, and 2 when the command
 line is refused.

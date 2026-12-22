@@ -160,11 +160,14 @@ void build_interface(SDL_GPUDevice* device, const WindowState& window, TitleBarR
     build_title_bar(window.theme, window.is_maximized, window.has_focus, requests);
     build_status_bar();
 
-    // The dock space fills the window. Its layout is built the first time, when Dear ImGui does
-    // not know it yet; after that it is whatever the person has dragged it into.
+    // The dock space fills the window. Its layout is built the first time, when Dear ImGui knows
+    // neither it nor the panes; after that it is whatever the person has dragged it into. The
+    // panes are asked about as well because Dear ImGui does not keep a dock space that every
+    // pane has been dragged out of, and that layout must not be replaced by the default one.
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImGuiID dock_space = ImGui::GetID("Kestrel docks");
-    if (ImGui::DockBuilderGetNode(dock_space) == nullptr) {
+    if (ImGui::DockBuilderGetNode(dock_space) == nullptr &&
+        ImGui::FindWindowSettingsByID(ImHashStr(PANES[0].title)) == nullptr) {
         build_default_layout(dock_space, viewport->WorkSize);
     }
     ImGui::DockSpaceOverViewport(dock_space, viewport);

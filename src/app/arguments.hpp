@@ -3,10 +3,11 @@
 // The command line of kestrel.exe.
 //
 //   --log-level LEVEL        debug, info, warning or error; info if absent
-//   --theme THEME            dark or light; dark if absent
+//   --theme THEME            dark or light; the theme of the last run if absent
 //   --settings-folder PATH   use PATH for the settings and the log, not the user's settings folder
 //   --frames N               exit with success after N turns of the event loop, or sooner if the
 //                            window is closed; for tests
+//   --headless               start with no window and no GPU; --theme and --frames then do nothing
 
 #include "base/log.hpp"
 #include "base/result.hpp"
@@ -21,9 +22,10 @@ namespace kestrel::app {
 
 struct Arguments {
     log::Level log_level = log::Level::info;
-    ui::Theme theme = ui::Theme::dark;
+    std::optional<ui::Theme> theme;                       // absent: the theme of the last run
     std::optional<std::filesystem::path> settings_folder; // absent: the user's settings folder
     std::optional<int> frames;                            // absent: run until the window is closed
+    bool headless = false;
 };
 
 // Reads the arguments after the program's name; each is UTF-8 text.

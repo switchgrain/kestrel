@@ -131,6 +131,8 @@ add_library(kestrel_app STATIC
     src/app/interface.hpp
     src/app/run.cpp
     src/app/run.hpp
+    src/app/settings.cpp
+    src/app/settings.hpp
     src/app/shader_fixture.cpp
     src/app/shader_fixture.hpp
     src/app/shader_fixture.slang
@@ -169,6 +171,7 @@ add_executable(kestrel_app_tests
     tests/app/app_tests.cpp
     tests/app/app_tests.hpp
     tests/app/arguments_test.cpp
+    tests/app/settings_test.cpp
     tests/app/title_bar_test.cpp
     tests/support/check.hpp
 )
@@ -217,7 +220,8 @@ set(window_settings "${CMAKE_BINARY_DIR}/test-settings-井")
 add_test(NAME app_window
     COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=0 "-DEXPECT_FILE=${window_settings}/kestrel.log"
             "-DEXPECT_TEXT_1= Built the default layout with 9 panes" "-DEXPECT_TEXT_2= Drew a frame"
-            "-DEXPECT_TEXT_3= Left the event loop after 3 turns" -P "${run_and_expect}"
+            "-DEXPECT_TEXT_3= Left the event loop after 3 turns" "-DREMOVE_FIRST=${window_settings}"
+            -P "${run_and_expect}"
             -- $<TARGET_FILE:kestrel> --frames 3 --log-level debug --settings-folder "${window_settings}")
 set_tests_properties(app_window PROPERTIES LABELS "window" ENVIRONMENT "SDL_VIDEO_DRIVER=windows")
 
@@ -244,5 +248,34 @@ add_test(NAME app_stops_without_a_gpu
             -- $<TARGET_FILE:kestrel> --frames 3 --settings-folder "${no_gpu_settings}")
 set_tests_properties(app_stops_without_a_gpu PROPERTIES LABELS "window" ENVIRONMENT "SDL_GPU_DRIVER=no-such-driver")
 
+# With --headless Kestrel starts as far as its log and exits with 0, having opened no window
+# and started no GPU. The video driver that does not exist would stop it if it tried.
+set(headless_settings "${CMAKE_BINARY_DIR}/test-settings-headless")
+add_test(NAME app_headless
+    COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=0 "-DEXPECT_FILE=${headless_settings}/kestrel.log"
+            "-DEXPECT_TEXT_1= Running headless" "-DEXPECT_NO_TEXT= Opened the window" -P "${run_and_expect}"
+            -- $<TARGET_FILE:kestrel> --headless --settings-folder "${headless_settings}")
+set_tests_properties(app_headless PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=no-such-driver")
+
+# What one run leaves, the next one uses. The first run starts with no settings, builds the
+# default layout and is told to use the light theme. The second is told no theme: it must use
+# the light one and the layout it reads, and so build no layout of its own.
+set(remembered_settings "${CMAKE_BINARY_DIR}/test-settings-remembered")
+add_test(NAME app_leaves_settings
+    COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=0 "-DEXPECT_FILE=${remembered_settings}/kestrel.log"
+            "-DEXPECT_TEXT_1= Built the default layout with 9 panes" "-DREMOVE_FIRST=${remembered_settings}"
+            -P "${run_and_expect}"
+            -- $<TARGET_FILE:kestrel> --frames 3 --theme light --settings-folder "${remembered_settings}")
+add_test(NAME app_uses_what_the_last_run_left
+    COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=0 "-DEXPECT_FILE=${remembered_settings}/kestrel.log"
+            "-DEXPECT_TEXT_1= Read the layout of the last run" "-DEXPECT_TEXT_2= Using the light theme"
+            "-DEXPECT_NO_TEXT= Built the default layout" -P "${run_and_expect}"
+            -- $<TARGET_FILE:kestrel> --frames 3 --settings-folder "${remembered_settings}")
+set_tests_properties(app_leaves_settings PROPERTIES FIXTURES_SETUP remembered_settings)
+set_tests_properties(app_uses_what_the_last_run_left PROPERTIES FIXTURES_REQUIRED remembered_settings)
+set_tests_properties(app_leaves_settings app_uses_what_the_last_run_left
+    PROPERTIES LABELS "window" ENVIRONMENT "SDL_VIDEO_DRIVER=windows")
+
 set_tests_properties(app_window app_refuses_an_unknown_argument app_stops_without_video app_stops_without_a_gpu
+                     app_headless app_leaves_settings app_uses_what_the_last_run_left
     PROPERTIES TIMEOUT 30)

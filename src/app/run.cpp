@@ -2,6 +2,7 @@
 
 #include "app/arguments.hpp"
 #include "app/frame.hpp"
+#include "app/settings.hpp"
 #include "app/shader_fixture.hpp"
 #include "app/title_bar.hpp"
 #include "base/defer.hpp"
@@ -29,30 +30,46 @@
 #include <exception>
 #include <filesystem>
 #include <optional>
+#include <string>
+#include <string_view>
 
 namespace kestrel::app {
 
 namespace {
 
-// Starts the log file in the settings folder. Kestrel runs without one if it cannot: the console
-// still has every line, and a warning says why.
-void open_log_file(const Arguments& arguments) {
+// The folder for the log and for what Kestrel remembers between runs, with the log file started
+// in it. Kestrel runs without either if it cannot have them: the console still has every line,
+// a warning says why, and this returns an empty path.
+std::filesystem::path open_settings_folder(const Arguments& arguments) {
     std::filesystem::path folder;
     if (arguments.settings_folder) {
         folder = *arguments.settings_folder;
     } else {
         const Result<std::filesystem::path> users_folder = platform::settings_folder();
         if (!users_folder) {
-            KESTREL_WARNING("Running without a log file. {}", users_folder.error().message);
-            return;
+            KESTREL_WARNING("Running without a log file or settings. {}", users_folder.error().message);
+            return {};
         }
         folder = *users_folder;
     }
 
+    // This also creates the folder.
     const Result<std::filesystem::path> file = log::open_file(folder);
     if (!file) {
-        KESTREL_WARNING("Running without a log file. {}", file.error().message);
+        KESTREL_WARNING("Running without a log file or settings. {}", file.error().message);
+        return {};
     }
+    return folder;
+}
+
+// Writes where the panes are docked to layout.ini in the settings folder, if there is one.
+void save_layout(const std::filesystem::path& settings_folder) {
+    if (!settings_folder.empty()) {
+        std::size_t size = 0;
+        const char* text = ImGui::SaveIniSettingsToMemory(&size);
+        write_text_file(settings_folder / "layout.ini", std::string_view(text, size));
+    }
+    ImGui::GetIO().WantSaveIniSettings = false;
 }
 
 // Creates Kestrel's window on the primary display. Returns null, after logging why, if SDL cannot.
@@ -113,9 +130,9 @@ void set_smallest_size(SDL_Window* window) {
 struct Loop {
     SDL_Window* window = nullptr;
     SDL_GPUDevice* device = nullptr;
-    ui::Theme theme = ui::Theme::dark;
-    bool is_drawing = false; // a frame is being drawn now
-    bool has_failed = false; // a frame drawn while resizing could not be drawn
+    ui::Theme* theme = nullptr; // the one applied now
+    bool is_drawing = false;    // a frame is being drawn now
+    bool has_failed = false;    // a frame drawn while resizing could not be drawn
     i64 drawn_while_resizing = 0;
 };
 
@@ -134,7 +151,7 @@ bool redraw_while_resizing(void* userdata, SDL_Event* event) {
         // The title bar is not in use while the window changes size, so what it asks for in
         // this frame is dropped.
         TitleBarRequests requests;
-        loop->has_failed = !draw_frame(loop->window, loop->device, loop->theme, &requests);
+        loop->has_failed = !draw_frame(loop->window, loop->device, *loop->theme, &requests);
     } catch (...) {
         loop->has_failed = true;
     }
@@ -144,8 +161,11 @@ bool redraw_while_resizing(void* userdata, SDL_Event* event) {
 }
 
 // Draws frames and handles events until the window is closed, or for `frames` turns. `theme` is
-// the one already applied. Returns false if a frame could not be drawn.
-bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int> frames, ui::Theme theme) {
+// the one already applied, and is changed when the person switches it. The layout is saved to
+// `settings_folder`, if that is not empty, a few seconds after the person changes it. Returns
+// false if a frame could not be drawn.
+bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int> frames, ui::Theme* theme,
+                    const std::filesystem::path& settings_folder) {
     // Dear ImGui needs a few frames after an input to settle: a click opens a menu on the next
     // frame, for instance. So input is followed by this many frames drawn without waiting.
     // Otherwise a turn waits for an event, at most this long, and then draws once.
@@ -173,7 +193,7 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
             // No frame is being built here, so the style can be replaced at once.
             if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) {
                 const float scale = display_scale(window);
-                ui::apply_theme(loop.theme, scale);
+                ui::apply_theme(*theme, scale);
                 set_smallest_size(window);
                 KESTREL_INFO("The display's scale is now {} %", static_cast<int>(scale * 100.0F));
             }
@@ -191,15 +211,20 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
         // finished: the whole style must not be replaced in the middle of one.
         TitleBarRequests requests;
         loop.is_drawing = true;
-        const bool was_drawn = draw_frame(window, device, loop.theme, &requests);
+        const bool was_drawn = draw_frame(window, device, *theme, &requests);
         loop.is_drawing = false;
         if (!was_drawn) {
             return false;
         }
         if (requests.switch_theme) {
-            loop.theme = loop.theme == ui::Theme::dark ? ui::Theme::light : ui::Theme::dark;
-            ui::apply_theme(loop.theme, display_scale(window));
+            *theme = *theme == ui::Theme::dark ? ui::Theme::light : ui::Theme::dark;
+            ui::apply_theme(*theme, display_scale(window));
             frames_owed = FRAMES_AFTER_INPUT;
+        }
+        // Dear ImGui asks for this a few seconds after a pane is moved or resized, so that a
+        // Kestrel that later stops badly has still kept the layout.
+        if (ImGui::GetIO().WantSaveIniSettings) {
+            save_layout(settings_folder);
         }
         if (requests.minimize && !SDL_MinimizeWindow(window)) {
             KESTREL_WARNING("Could not minimise the window: {}", SDL_GetError());
@@ -259,7 +284,7 @@ int start_and_run(std::span<const std::string_view> arguments) {
     }
     log::set_minimum_level(parsed->log_level);
 
-    open_log_file(*parsed);
+    const std::filesystem::path settings_folder = open_settings_folder(*parsed);
 
     // The versions built against, and for SDL also the DLL actually loaded.
     const int sdl = SDL_GetVersion();
@@ -272,6 +297,13 @@ int start_and_run(std::span<const std::string_view> arguments) {
     if (!IMGUI_CHECKVERSION()) {
         KESTREL_ERROR("The Dear ImGui library does not match its headers");
         return EXIT_FAILED;
+    }
+
+    // Kestrel without a window, for programs that will drive it. Nothing can drive it yet, so
+    // it only shows that Kestrel starts this far without video or a GPU.
+    if (parsed->headless) {
+        KESTREL_INFO("Running headless, with no window and no GPU. There is nothing to run yet");
+        return EXIT_OK;
     }
 
     SDL_SetLogOutputFunction(log_from_sdl, nullptr);
@@ -333,7 +365,7 @@ int start_and_run(std::span<const std::string_view> arguments) {
     KESTREL_DEFER { ImGui::DestroyContext(); };
 
     ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr; // Kestrel will keep the layout itself; Dear ImGui must not write imgui.ini
+    io.IniFilename = nullptr; // Kestrel keeps the layout itself; Dear ImGui must not write imgui.ini
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable;
 
     if (!ui::load_fonts()) {
@@ -341,9 +373,26 @@ int start_and_run(std::span<const std::string_view> arguments) {
         return EXIT_FAILED;
     }
 
+    // What the last run left: the theme, unless the command line names one, and where the panes
+    // were docked. Without a layout the interface builds the default one in its first frame.
+    Settings settings;
+    if (!settings_folder.empty()) {
+        if (const std::optional<std::string> text = read_text_file(settings_folder / "settings.txt")) {
+            settings = parse_settings(*text);
+        }
+        if (const std::optional<std::string> layout = read_text_file(settings_folder / "layout.ini")) {
+            ImGui::LoadIniSettingsFromMemory(layout->data(), layout->size());
+            KESTREL_INFO("Read the layout of the last run");
+        }
+    }
+    if (parsed->theme) {
+        settings.theme = *parsed->theme;
+    }
+    KESTREL_INFO("Using the {} theme", settings.theme == ui::Theme::light ? "light" : "dark");
+
     // The design system's sizes and colours. The event loop applies them again when the theme or
     // the display's scale changes.
-    ui::apply_theme(parsed->theme, display_scale(window));
+    ui::apply_theme(settings.theme, display_scale(window));
 
     if (!ImGui_ImplSDL3_InitForSDLGPU(window)) {
         KESTREL_ERROR("Could not connect Dear ImGui to the window");
@@ -377,7 +426,7 @@ int start_and_run(std::span<const std::string_view> arguments) {
     }
     KESTREL_DEFER { destroy_shader_fixture(device); };
 
-    if (!run_event_loop(window, device, parsed->frames, parsed->theme)) {
+    if (!run_event_loop(window, device, parsed->frames, &settings.theme, settings_folder)) {
         return EXIT_FAILED;
     }
 
@@ -386,6 +435,12 @@ int start_and_run(std::span<const std::string_view> arguments) {
     if (!SDL_WaitForGPUIdle(device)) {
         KESTREL_ERROR("The GPU did not finish its work: {}", SDL_GetError());
         return EXIT_FAILED;
+    }
+
+    // Kept for the next run. A run that failed above keeps what it last saved.
+    if (!settings_folder.empty()) {
+        save_layout(settings_folder);
+        write_text_file(settings_folder / "settings.txt", settings_text(settings));
     }
     return EXIT_OK;
 }

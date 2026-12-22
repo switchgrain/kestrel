@@ -95,7 +95,7 @@ void what_is_not_understood_is_refused() {
 void each_theme_has_its_name() {
     const auto theme_of = [](std::string_view name) -> std::optional<kestrel::ui::Theme> {
         const Result<Arguments> parsed = parse({"--theme", name});
-        return parsed.has_value() ? std::optional(parsed->theme) : std::nullopt;
+        return parsed.has_value() ? parsed->theme : std::nullopt;
     };
     KESTREL_CHECK(theme_of("dark") == kestrel::ui::Theme::dark);
     KESTREL_CHECK(theme_of("light") == kestrel::ui::Theme::light);
@@ -103,7 +103,22 @@ void each_theme_has_its_name() {
     KESTREL_CHECK(refused({"--theme", "dark", "--theme", "light"}, "--theme is given twice"));
 
     const Result<Arguments> absent = parse({});
-    KESTREL_CHECK(absent.has_value() && absent->theme == kestrel::ui::Theme::dark);
+    KESTREL_CHECK(absent.has_value() && !absent->theme.has_value());
+}
+
+void headless_takes_no_value() {
+    const Result<Arguments> absent = parse({});
+    KESTREL_CHECK(absent.has_value() && !absent->headless);
+
+    // What follows --headless is the next argument, not its value.
+    const Result<Arguments> parsed = parse({"--headless", "--log-level", "debug"});
+    KESTREL_CHECK(parsed.has_value() && parsed->headless && parsed->log_level == log::Level::debug);
+    const Result<Arguments> last = parse({"--log-level", "debug", "--headless"});
+    KESTREL_CHECK(last.has_value() && last->headless);
+
+    KESTREL_CHECK(refused({"--headless", "yes"}, "Kestrel has no argument yes"));
+    KESTREL_CHECK(refused({"--headless", "--headless"}, "--headless is given twice"));
+    KESTREL_CHECK(refused({"--frames", "--headless"}, "--frames needs a value after it, not --headless"));
 }
 
 void a_missing_value_is_refused() {
@@ -134,6 +149,7 @@ void test_arguments() {
     the_frame_count_has_limits();
     what_is_not_understood_is_refused();
     each_theme_has_its_name();
+    headless_takes_no_value();
     a_missing_value_is_refused();
     an_argument_given_twice_is_refused();
 }

@@ -46,15 +46,21 @@ std::optional<int> frame_count(std::string_view text) {
 Result<Arguments> parse_arguments(std::span<const std::string_view> arguments) {
     Arguments parsed;
     bool has_log_level = false;
-    bool has_theme = false;
 
     for (std::size_t index = 0; index < arguments.size(); index += 1) {
         const std::string_view name = arguments[index];
+        if (name == "--headless") {
+            if (parsed.headless) {
+                return std::unexpected(refusal("--headless is given twice"));
+            }
+            parsed.headless = true;
+            continue;
+        }
         if (name != "--log-level" && name != "--settings-folder" && name != "--frames" && name != "--theme") {
             return std::unexpected(refusal(std::format("Kestrel has no argument {}", name)));
         }
 
-        // Every argument takes one value, the next item.
+        // Every other argument takes one value, the next item.
         if (index + 1 == arguments.size()) {
             return std::unexpected(refusal(std::format("{} needs a value after it", name)));
         }
@@ -79,7 +85,7 @@ Result<Arguments> parse_arguments(std::span<const std::string_view> arguments) {
             parsed.log_level = *level;
             has_log_level = true;
         } else if (name == "--theme") {
-            if (has_theme) {
+            if (parsed.theme) {
                 return std::unexpected(refusal("--theme is given twice"));
             }
             if (value == "dark") {
@@ -89,7 +95,6 @@ Result<Arguments> parse_arguments(std::span<const std::string_view> arguments) {
             } else {
                 return std::unexpected(refusal(std::format("--theme {} is not dark or light", value)));
             }
-            has_theme = true;
         } else if (name == "--settings-folder") {
             if (parsed.settings_folder) {
                 return std::unexpected(refusal("--settings-folder is given twice"));
