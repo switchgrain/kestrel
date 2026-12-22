@@ -1,5 +1,6 @@
 #include "app/frame.hpp"
 
+#include "app/interface.hpp"
 #include "base/log.hpp"
 
 #include <SDL3/SDL_error.h>
@@ -10,20 +11,6 @@
 #include <imgui_impl_sdlgpu3.h>
 
 namespace kestrel::app {
-
-namespace {
-
-// What Kestrel shows until it has panes: one window saying what is running.
-void build_interface(SDL_GPUDevice* device) {
-    ImGui::SetNextWindowPos(ImVec2(24.0F, 24.0F), ImGuiCond_FirstUseEver);
-    ImGui::Begin("Kestrel");
-    ImGui::Text("Kestrel %s", KESTREL_VERSION);
-    ImGui::Text("Dear ImGui %s, drawn by SDL's %s backend", IMGUI_VERSION, SDL_GetGPUDeviceDriver(device));
-    ImGui::Text("%.1f ms a frame", 1000.0F / ImGui::GetIO().Framerate);
-    ImGui::End();
-}
-
-} // namespace
 
 bool draw_frame(SDL_Window* window, SDL_GPUDevice* device) {
     ImGui_ImplSDLGPU3_NewFrame();

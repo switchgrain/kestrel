@@ -217,7 +217,7 @@ int start_and_run(std::span<const std::string_view> arguments) {
 
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr; // Kestrel will keep the layout itself; Dear ImGui must not write imgui.ini
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable;
 
     // Sizes and text follow the scale the display has at start-up; a window moved to a display
     // of another scale keeps it. V1's colours and fonts come with the theme.

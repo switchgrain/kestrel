@@ -1,0 +1,102 @@
+#include "app/interface.hpp"
+
+#include "base/log.hpp"
+
+#include <SDL3/SDL_gpu.h>
+#include <imgui.h>
+#include <imgui_internal.h> // the DockBuilder functions, which Dear ImGui keeps out of imgui.h
+
+#include <iterator>
+
+namespace kestrel::app {
+
+namespace {
+
+// The window's regions, as V1 lays them out:
+//
+//     +------------+-------------------------+-----------+
+//     | left       |                         |           |
+//     |            |        documents        |   right   |
+//     +------------+                         |           |
+//     | left lower +-------------------------+           |
+//     |            |   bottom                |           |
+//     +------------+-------------------------+-----------+
+enum class Dock {
+    left,
+    left_lower,
+    right,
+    bottom,
+    document,
+};
+
+// Sizes in logical pixels, from V1. The lower left dock takes half the left dock's height.
+constexpr float LEFT_WIDTH = 384.0F;
+constexpr float RIGHT_WIDTH = 300.0F;
+constexpr float BOTTOM_HEIGHT = 168.0F;
+
+struct Pane {
+    const char* title; // also the pane's identity to Dear ImGui, so it must be unique
+    Dock dock;         // where the pane goes in the default layout
+};
+
+// Some of V1's panes, as placeholders, in V1's default places. Panes that share a dock are tabs.
+constexpr Pane PANES[] = {
+    {"Input", Dock::left},         {"Cases", Dock::left},       {"Models", Dock::left_lower},
+    {"Results", Dock::left_lower}, {"Properties", Dock::right}, {"Inspector", Dock::right},
+    {"Log", Dock::bottom},         {"Jobs", Dock::bottom},      {"3D window", Dock::document},
+};
+
+// Splits the dock space into the regions above and puts each pane in its region.
+void build_default_layout(ImGuiID dock_space, ImVec2 size) {
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    const float left_width = LEFT_WIDTH * scale;
+
+    ImGui::DockBuilderAddNode(dock_space, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(dock_space, size);
+
+    // Each split cuts a region off `rest` and leaves the remainder in `rest`. A split is given as
+    // a share of the region it cuts, so each size is divided by what is left at that point.
+    ImGuiID rest = dock_space;
+    ImGuiID left = ImGui::DockBuilderSplitNode(rest, ImGuiDir_Left, left_width / size.x, nullptr, &rest);
+    const ImGuiID right =
+        ImGui::DockBuilderSplitNode(rest, ImGuiDir_Right, RIGHT_WIDTH * scale / (size.x - left_width), nullptr, &rest);
+    const ImGuiID bottom =
+        ImGui::DockBuilderSplitNode(rest, ImGuiDir_Down, BOTTOM_HEIGHT * scale / size.y, nullptr, &rest);
+    const ImGuiID left_lower = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.5F, nullptr, &left);
+
+    const ImGuiID nodes[] = {left, left_lower, right, bottom, rest}; // in the order of Dock
+    for (const Pane& pane : PANES) {
+        ImGui::DockBuilderDockWindow(pane.title, nodes[static_cast<int>(pane.dock)]);
+    }
+    ImGui::DockBuilderFinish(dock_space);
+    KESTREL_INFO("Built the default layout with {} panes", std::size(PANES));
+}
+
+} // namespace
+
+void build_interface(SDL_GPUDevice* device) {
+    // The dock space fills the window. Its layout is built the first time, when Dear ImGui does
+    // not know it yet; after that it is whatever the person has dragged it into.
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const ImGuiID dock_space = ImGui::GetID("Kestrel docks");
+    if (ImGui::DockBuilderGetNode(dock_space) == nullptr) {
+        build_default_layout(dock_space, viewport->WorkSize);
+    }
+    ImGui::DockSpaceOverViewport(dock_space, viewport);
+
+    for (const Pane& pane : PANES) {
+        // End is required even when Begin returns false, as it does for a hidden tab.
+        if (ImGui::Begin(pane.title)) {
+            if (pane.dock == Dock::document) {
+                ImGui::Text("Kestrel %s", KESTREL_VERSION);
+                ImGui::Text("Dear ImGui %s, drawn by SDL's %s backend", IMGUI_VERSION, SDL_GetGPUDeviceDriver(device));
+                ImGui::Text("%.1f ms a frame", 1000.0F / ImGui::GetIO().Framerate);
+            } else {
+                ImGui::TextDisabled("%s comes in a later phase.", pane.title);
+            }
+        }
+        ImGui::End();
+    }
+}
+
+} // namespace kestrel::app

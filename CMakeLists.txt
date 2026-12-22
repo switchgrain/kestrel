@@ -54,6 +54,8 @@ add_library(kestrel_app STATIC
     src/app/arguments.hpp
     src/app/frame.cpp
     src/app/frame.hpp
+    src/app/interface.cpp
+    src/app/interface.hpp
     src/app/run.cpp
     src/app/run.hpp
 )
@@ -97,15 +99,15 @@ add_test(NAME app COMMAND kestrel_app_tests)
 # minutes. Each has a settings folder of its own, so that a test never writes to the user's.
 set(run_and_expect "${PROJECT_SOURCE_DIR}/cmake/run_and_expect.cmake")
 
-# Kestrel opens a real window, starts the GPU, draws into the window, runs exactly three turns of
-# its event loop and exits with 0; its log says so. It does not show what the picture looks like
-# or that the window became visible. It needs a desktop session: the video driver is named, so that SDL cannot fall back
-# on one that draws nothing. The folder's name has a character outside ASCII, to show that such a
-# path survives the command line.
+# Kestrel opens a real window, starts the GPU, runs its default layout builder, draws, runs three
+# turns of its event loop and exits with 0; its log says so. It does not show where the panes
+# ended up, what the picture looks like, or that the window became visible. It needs a desktop session: the video driver is named,
+# so that SDL cannot fall back on one that draws nothing. The folder's name has a character
+# outside ASCII, to show that such a path survives the command line.
 set(window_settings "${CMAKE_BINARY_DIR}/test-settings-井")
 add_test(NAME app_window
     COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=0 "-DEXPECT_FILE=${window_settings}/kestrel.log"
-            "-DEXPECT_TEXT_1= Opened the window, " "-DEXPECT_TEXT_2= Drew a frame"
+            "-DEXPECT_TEXT_1= Built the default layout with 9 panes" "-DEXPECT_TEXT_2= Drew a frame"
             "-DEXPECT_TEXT_3= Left the event loop after 3 turns" -P "${run_and_expect}"
             -- $<TARGET_FILE:kestrel> --frames 3 --log-level debug --settings-folder "${window_settings}")
 set_tests_properties(app_window PROPERTIES LABELS "window" ENVIRONMENT "SDL_VIDEO_DRIVER=windows")
