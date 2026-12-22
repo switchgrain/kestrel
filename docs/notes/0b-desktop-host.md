@@ -10,7 +10,7 @@ separately; nothing below is accepted until its slice is.
 | 1 | Logging | Lines reach the console and a log file, from any thread. Accepted 2026-12-22 |
 | 2 | Dependency rehearsal | SDL3 and Dear ImGui build from pinned sources; an empty window opens and closes cleanly. Accepted 2026-12-22 |
 | 3a | GPU device and Dear ImGui | Dear ImGui is drawn into the window through SDL GPU; every initialisation failure is checked. Accepted 2026-12-22 |
-| 3b | Docking | A dockspace with panes that can be dragged and docked |
+| 3b | Docking | A dockspace with panes that can be dragged and docked. Accepted 2026-12-22 |
 | 4 | Theme and fonts | V1's colours and Geist fonts through FreeType, dark and light |
 | 5 | Kestrel's own frame | The borderless window with V1's title bar and a status bar |
 | 6 | Shader fixture | One Slang shader compiled and drawn |
@@ -25,9 +25,15 @@ separately; nothing below is accepted until its slice is.
    starts on the stable 3.4.18 that V1 uses and moves to 3.6.0 when that is released, before GPU timing
    is written.
 3. **Dear ImGui v1.93.0-docking is vendored in `third_party/imgui`,** the core with the SDL3 and SDL GPU
-   backends. The owner recalls much effort in V1 to get the docking behaviour wanted; V1 turned off
-   ImGui's own tab bars and drew its own. 0B starts with ImGui's tab bars, and whether to replace them is
-   decided when the shell is built out.
+   backends. Phase 0B uses its docking as it is, with its own tab bars.
+8. **Kestrel will have a docking system of its own, built when the shell is** (2026-12-22). V1 wrote
+   about 1,700 lines on top of Dear ImGui's 4,000-line docking, mostly to work round having turned its
+   tab bars off in order to draw Kestrel's own headers and tabs, and reads Dear ImGui's private
+   `DockNode` in 14 places. Our own is expected to be a similar amount of plain code and a day or two
+   to build and tune, with the layout as a small tree of structs that can be tested without a window,
+   saved as we choose and driven by scripts. The behaviour the owner tuned V1 against, and the
+   reference for its feel, is DevExpress's DockManager for WPF. It starts as a pilot on a few panes that
+   the owner tries by hand.
 4. **FreeType draws the text,** as in V1, pinned at 2.14.3.
 5. **Design tokens are generated,** not typed in: a copy of V1's `tokens.json` in `assets/`, and a
    generator that writes the C++ header, which is committed. The generator is expected to grow.
@@ -99,3 +105,17 @@ Left open, by agreement:
 
 Round 1 of the review ran on Opus 5.6 and found nothing Required. Round 2, Codex, found one Required
 defect, a discarded result of the GPU wait at shutdown, which was fixed.
+
+## Slice 3b, docking: what was accepted
+
+The owner accepted slice 3b on 2026-12-22 after trying the window by hand: dragging, docking and resizing
+panes work.
+
+Left open, by agreement:
+
+- The layout is rebuilt on every start, until slice 7.
+- On a small display at a very high scale the two side docks leave little room for documents, as in V1.
+
+Round 1 of the review ran on Opus 5.6 and found nothing Required; it removed three guards that protected
+nothing. Round 2, Codex, found nothing Required in the C++ and one Required fault in the capture script,
+which was fixed.
