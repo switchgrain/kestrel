@@ -17,7 +17,7 @@ separately; nothing below is accepted until its slice is.
 | 5a | Icons | The design system's 182 icons, cut into lines when building and drawn by Kestrel. Accepted 2026-12-22 |
 | 5b | Kestrel's own frame | The borderless window with V1's title bar, its buttons present but mostly idle, and a placeholder status bar. Accepted 2026-12-22 |
 | 5c | Drawing while resizing | The window redraws as its edge is dragged. Accepted 2026-12-22 |
-| 6 | Shader fixture | One Slang shader compiled and drawn |
+| 6 | Shader fixture | One Slang shader compiled when building for Direct3D 12 and Vulkan, and drawn as a triangle. Accepted 2026-12-22 |
 | 7 | Headless and evidence | `--headless` starts with no window or GPU; screenshots in both themes; layout restored |
 
 ## Decisions the owner made
@@ -250,3 +250,50 @@ Round 1 of the review ran on Opus 5.6, removed a flag carried over from V1 that 
 and found nothing Required. Round 2, Codex, ran beside round 1 and not after it, on the file as round 1
 left it. It held the slice on one finding: a frame that failed after the loop's last look, when
 maximising for instance, ended as a successful run. The loop now reports it when it ends.
+
+## Slice 6, shader fixture: what was accepted
+
+The owner accepted slice 6 on 2026-12-22. One Slang shader, `src/app/shader_fixture.slang`, is compiled
+when building into SPIR-V for Vulkan and DXIL for Direct3D 12 and built into the executable as C++
+data. It is drawn as a triangle in the "3D window" pane, the same way up and the same colour on both
+backends.
+
+- The Slang compiler, 2026.21, is downloaded once as a pinned and checked archive into `.downloads`. It
+  is a build tool and is not linked. Its files are the same as the ones V1 used.
+- DXC comes from the Windows SDK that the build already uses.
+- `tools/shaders/generate.py` runs the compiler and reads its reflection for the number of uniform
+  buffers each entry point uses. It refuses what SDL's rules for shader resources forbid, so that such
+  a shader fails the build and not a debug run.
+- The triangle is drawn after Dear ImGui's drawing, in the same pass, because Dear ImGui's SDL GPU
+  backend gives a draw callback the device and not the pass.
+
+Left open, by agreement:
+
+- **The Vulkan form asks for more than SDL's default Vulkan device promises.** Slang writes SPIR-V 1.5,
+  and its vertex number needs the draw parameters capability. SDL creates a Vulkan 1.0 device, which
+  strictly takes SPIR-V 1.0 without that capability. It works on the owner's machine because the driver
+  accepts it; a stricter driver may not, and Vulkan's validation layers, which are not installed here,
+  would report it. V1 had the same gap. The owner accepted it for now. It is to be settled when the 3D
+  view's shaders arrive, most likely by asking SDL for a newer Vulkan with draw parameters, which keeps
+  one shader source and Slang's main path. The other way, compiling through GLSL to SPIR-V 1.0, needs a
+  difference for each backend in every vertex shader.
+- **The generated files will not suit tens of shaders.** Every entry point of every shader goes into one
+  `shader_data.cpp` and `shader_data.hpp` in `kestrel::app`, written by one build command. One changed
+  shader then compiles them all again, a new shader rebuilds everything that includes the header, and
+  the 3D view's shaders would sit in the application's namespace. Each constant is named after its
+  entry point alone, so two files cannot both have a function of the same name. When real shaders
+  arrive: one pair of files for each `.slang` file, with its own build command, in its owner's
+  namespace.
+- The triangle sits on top of a pane floated over it, and is not drawn while its square is partly out
+  of view.
+- An unpacking of the compiler that was interrupted is repaired by deleting `.downloads/slang-2026.21`.
+- A Direct3D 12 device without shader model 6.0 would fail with an error that does not name the cause.
+- Not checked: displays scaled above 100 %, and Vulkan's validation layers.
+
+Round 1 of the review ran on Opus 5.6. It removed a parameter with one caller and compiler flags for
+resources the generator refuses. It held the slice on one finding, a viewport that could reach past
+the window's edge and stop a debug build; the triangle is now drawn only when its square is wholly in
+view. The reviewer's own reproduction was not run again against the fix. Round 2, Codex, ran after
+round 1 and held the slice on three findings: a triangle marked in a frame with no picture was drawn
+in the next at old coordinates, the generator accepted more than SDL's four uniform buffers, and the
+Vulkan gap above. The first two are fixed; the third is the owner's decision recorded here.
