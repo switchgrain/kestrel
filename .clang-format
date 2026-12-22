@@ -1,0 +1,43 @@
+# Kestrel V2 formatting, for clang-format 22 (the release shipped with Visual Studio 2026).
+# docs/coding-style.md states the policy; each key below is one line of it.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: Latest
+
+# Four-column tab indentation; spaces only to align within a line.
+UseTab: ForIndentation
+TabWidth: 4
+IndentWidth: 4
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 120
+
+# Braces on every control-flow body, and no compressed control flow.
+InsertBraces: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortLambdasOnASingleLine: Inline
+
+# `i32* pointer`, `const Grid& grid`.
+PointerAlignment: Left
+ReferenceAlignment: Left
+
+# `template <...>` on its own line, above what it declares.
+BreakTemplateDeclarations: Yes
+
+NamespaceIndentation: None
+FixNamespaceComments: true
+
+# The corresponding header first, then project, third-party and standard headers.
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^".*"$'
+    Priority: 1
+  - Regex: '^<.*\.(h|hpp)>$'
+    Priority: 2
+  - Regex: '^<.*>$'
+    Priority: 3

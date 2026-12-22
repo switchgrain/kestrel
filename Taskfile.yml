@@ -1,0 +1,88 @@
+# Short names for the commands in README.md. Each task runs one command through
+# tools/with-msvc.cmd, which supplies the pinned compiler, CMake, Ninja and LLVM tools.
+#
+#   task build                 configure and build the debug preset
+#   task test PRESET=release   build and test another preset: debug, release or asan
+#
+# configure, build, test, run and tidy take PRESET. format and format:check work on the source
+# files, and clean deletes every preset's output.
+version: '3'
+
+vars:
+  PRESET: '{{.PRESET | default "debug"}}'
+  MSVC: 'cmd /c "tools\with-msvc.cmd"'
+  # Every first-party C++ file, for the formatter. Vendored code is never formatted.
+  SOURCES:
+    sh: git ls-files --cached --others --exclude-standard "src/*.cpp" "src/*.hpp" "tests/*.cpp" "tests/*.hpp" "cmake/probes/*.cpp"
+  # The files the build compiles, for clang-tidy. It reads each one's compiler options from
+  # compile_commands.json and checks the first-party headers they include.
+  COMPILED_SOURCES:
+    sh: git ls-files --cached --others --exclude-standard "src/*.cpp" "tests/*.cpp"
+
+tasks:
+  default:
+    desc: List the tasks
+    cmds:
+      - task --list
+    silent: true
+
+  configure:
+    desc: Run the toolchain checks and generate build/<preset>
+    cmds:
+      - '{{.MSVC}} cmake --preset {{.PRESET}}'
+
+  # What the other tasks depend on: configures only when build/<preset> has not been generated.
+  # After that, Ninja re-runs CMake by itself whenever CMakeLists.txt or a file in cmake/ changes.
+  # It does not notice a change to CMakePresets.json, to tools/with-msvc.cmd or to the installed
+  # compiler: after one of those, run `task clean` and build again.
+  configured:
+    internal: true
+    status:
+      - test -f build/{{.PRESET}}/build.ninja
+    cmds:
+      - task: configure
+
+  build:
+    desc: Compile what changed
+    deps: [configured]
+    cmds:
+      - '{{.MSVC}} cmake --build --preset {{.PRESET}}'
+
+  test:
+    desc: Build, then run every test
+    deps: [build]
+    cmds:
+      - '{{.MSVC}} ctest --preset {{.PRESET}}'
+
+  run:
+    desc: Build, then run Kestrel
+    deps: [build]
+    cmds:
+      # Through the wrapper, because the asan preset needs a run-time DLL that only it puts on PATH.
+      - '{{.MSVC}} "build\{{.PRESET}}\kestrel.exe"'
+
+  format:
+    desc: Rewrite first-party C++ files with clang-format
+    cmds:
+      - '{{.MSVC}} clang-format -i {{.SOURCES | splitLines | join " "}}'
+
+  format:check:
+    desc: Fail if any first-party C++ file is not formatted
+    cmds:
+      - '{{.MSVC}} clang-format --dry-run --Werror {{.SOURCES | splitLines | join " "}}'
+
+  # clang-tidy 22 does not know MSVC's /std:c++23 switch, so the language mode is repeated in the
+  # form it understands and its complaint about the unknown switch is turned off.
+  tidy:
+    desc: Run clang-tidy on the compiled first-party files and the headers they include
+    deps: [configured]
+    cmds:
+      - >-
+        {{.MSVC}} clang-tidy -p build/{{.PRESET}} --quiet
+        --extra-arg=/clang:-std=c++23 --extra-arg=-Wno-unused-command-line-argument
+        {{.COMPILED_SOURCES | splitLines | join " "}}
+
+  clean:
+    desc: Delete all generated output
+    cmds:
+      - cmd /c "if exist build rmdir /s /q build"

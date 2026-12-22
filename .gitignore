@@ -1,0 +1,12 @@
+# Generated build output: every CMake preset writes under build/.
+/build/
+
+# Machine-specific settings stay out of the repository.
+/CMakeUserPresets.json
+/.vs/
+/.vscode/
+/.idea/
+*.user
+
+# Task's cache.
+/.task/

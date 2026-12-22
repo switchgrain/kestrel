@@ -1,0 +1,19 @@
+# Editor defaults that match .clang-format, for files clang-format does not handle.
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{hpp,cpp,cmake}]
+indent_style = tab
+tab_width = 4
+
+[CMakeLists.txt]
+indent_style = tab
+tab_width = 4
+
+[*.{json,yml,md}]
+indent_style = space
+indent_size = 2

@@ -1,0 +1,4 @@
+# Text files are stored with LF and checked out as the platform prefers.
+* text=auto
+# Batch files must have CRLF line endings, or cmd.exe misreads labels.
+*.cmd text eol=crlf
