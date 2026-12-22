@@ -7,7 +7,7 @@ separately; nothing below is accepted until its slice is.
 
 | # | Slice | Outcome |
 | --- | --- | --- |
-| 1 | Logging | Lines reach the console and a log file, from any thread |
+| 1 | Logging | Lines reach the console and a log file, from any thread. Accepted 2026-12-22 |
 | 2 | Dependency rehearsal | SDL3 and Dear ImGui build from pinned sources; an empty window opens and closes cleanly |
 | 3 | Host and docking | A dockspace with panes that can be dragged and docked; every initialisation failure is checked |
 | 4 | Theme and fonts | V1's colours and Geist fonts through FreeType, dark and light |
@@ -39,3 +39,21 @@ V1 revision `60d688b3`. Start-up is in `src/app/kestrel/main.odin` (`main` and `
 the same file with `present.odin` and `src/shell/pacing.odin`, docking in `src/shell/docks.odin`, the
 theme in `src/ui/theme.odin` and `fonts.odin`, headless in `src/app/kestrel/headless.odin`, and logging
 in `src/logs`.
+
+## Slice 1, logging: what was accepted
+
+`src/base/log.hpp` states the contract. Measured in the release configuration: 8.5 microseconds for a line
+written to the file, which is flushed after every line, and 5.6 nanoseconds for a call dropped by level.
+
+Left open, by agreement:
+
+- The executable logs to the console only. It opens a log file once there is a settings folder, which
+  comes with SDL in slice 2. That folder must not be V1's.
+- Nothing tests what reaches the console, a write that fails, or two fallback file names chosen in the
+  same millisecond.
+- The thread test shows that lines arrive whole and in each thread's order. It passes with the lock
+  removed, so it does not show that the lock is needed.
+- Fallback log files, `kestrel.<UTC time>.log`, are never cleaned up.
+
+Round 1 of the review ran on Opus 5.6. Round 2 was Codex with `gpt-6.3-astra`; it could not run the tests
+in its sandbox, so its findings came from reading the code, and each was checked against the code.
