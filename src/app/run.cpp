@@ -86,9 +86,15 @@ SDL_Window* create_window() {
     return window;
 }
 
-// Draws frames and handles events until the window is closed, or for `frames` turns. Returns
-// false if a frame could not be drawn.
-bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int> frames) {
+// The scale of the display the window is on: 1 at 100 %. SDL returns 0 when it cannot tell.
+float display_scale(SDL_Window* window) {
+    const float scale = SDL_GetWindowDisplayScale(window);
+    return scale > 0.0F ? scale : 1.0F;
+}
+
+// Draws frames and handles events until the window is closed, or for `frames` turns. `theme` is
+// the one already applied. Returns false if a frame could not be drawn.
+bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int> frames, ui::Theme theme) {
     // Dear ImGui needs a few frames after an input to settle: a click opens a menu on the next
     // frame, for instance. So input is followed by this many frames drawn without waiting.
     // Otherwise a turn waits for an event, at most this long, and then draws once.
@@ -106,6 +112,13 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 running = false;
             }
+            // The window moved to a display of another scale, or its display's scale was changed.
+            // No frame is being built here, so the style can be replaced at once.
+            if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) {
+                const float scale = display_scale(window);
+                ui::apply_theme(theme, scale);
+                KESTREL_INFO("The display's scale is now {} %", static_cast<int>(scale * 100.0F));
+            }
             frames_owed = FRAMES_AFTER_INPUT;
             has_event = SDL_PollEvent(&event);
         }
@@ -113,8 +126,17 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
             break; // closed: no frame for a window that is going away
         }
 
-        if (!draw_frame(window, device)) {
+        // The interface may ask for the other theme while it is being built. The whole style must
+        // not be replaced in the middle of a frame, so it is applied here, once the frame is
+        // finished.
+        ui::Theme wanted_theme = theme;
+        if (!draw_frame(window, device, &wanted_theme)) {
             return false;
+        }
+        if (wanted_theme != theme) {
+            theme = wanted_theme;
+            ui::apply_theme(theme, display_scale(window));
+            frames_owed = FRAMES_AFTER_INPUT;
         }
         if (turns == 0) {
             SDL_ShowWindow(window);
@@ -226,13 +248,9 @@ int start_and_run(std::span<const std::string_view> arguments) {
         return EXIT_FAILED;
     }
 
-    // The design system's sizes and colours, at the scale the display has at start-up; a window
-    // moved to a display of another scale keeps it. SDL returns 0 when it cannot tell the scale.
-    float scale = SDL_GetWindowDisplayScale(window);
-    if (scale <= 0.0F) {
-        scale = 1.0F;
-    }
-    ui::apply_theme(parsed->theme, scale);
+    // The design system's sizes and colours. The event loop applies them again when the theme or
+    // the display's scale changes.
+    ui::apply_theme(parsed->theme, display_scale(window));
 
     if (!ImGui_ImplSDL3_InitForSDLGPU(window)) {
         KESTREL_ERROR("Could not connect Dear ImGui to the window");
@@ -254,7 +272,7 @@ int start_and_run(std::span<const std::string_view> arguments) {
     }
     KESTREL_DEFER { ImGui_ImplSDLGPU3_Shutdown(); };
 
-    if (!run_event_loop(window, device, parsed->frames)) {
+    if (!run_event_loop(window, device, parsed->frames, parsed->theme)) {
         return EXIT_FAILED;
     }
 

@@ -13,11 +13,11 @@
 
 namespace kestrel::app {
 
-bool draw_frame(SDL_Window* window, SDL_GPUDevice* device) {
+bool draw_frame(SDL_Window* window, SDL_GPUDevice* device, ui::Theme* wanted_theme) {
     ImGui_ImplSDLGPU3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
-    build_interface(device);
+    build_interface(device, wanted_theme);
     ImGui::Render();
     ImDrawData* draw_data = ImGui::GetDrawData();
 
