@@ -16,7 +16,7 @@ separately; nothing below is accepted until its slice is.
 | 4c | Switching and scale | The theme switched while running; the style rebuilt when the display's scale changes. Accepted 2026-12-22 |
 | 5a | Icons | The design system's 182 icons, cut into lines when building and drawn by Kestrel. Accepted 2026-12-22 |
 | 5b | Kestrel's own frame | The borderless window with V1's title bar, its buttons present but mostly idle, and a placeholder status bar. Accepted 2026-12-22 |
-| 5c | Drawing while resizing | The window redraws as its edge is dragged |
+| 5c | Drawing while resizing | The window redraws as its edge is dragged. Accepted 2026-12-22 |
 | 6 | Shader fixture | One Slang shader compiled and drawn |
 | 7 | Headless and evidence | `--headless` starts with no window or GPU; screenshots in both themes; layout restored |
 
@@ -229,3 +229,24 @@ smallest size, took the Windows subclass off when the window is destroyed, and l
 or maximise. Round 2, Codex, held the slice on two findings: the smallest size did not follow a change
 of the display's scale, which is fixed, and the logo's ground was drawn with arithmetic that another
 logo could break, which is now the tile drawn again and clipped.
+
+## Slice 5c, drawing while resizing: what was accepted
+
+The owner accepted slice 5c on 2026-12-22, after dragging the window's edges by hand and finding the
+redraw smooth. A function registered with SDL draws a frame when the window's size changes; it answers
+SDL's change of size only, and not the exposures V1 also answered.
+
+Left open, by agreement:
+
+- These frames wait for a free picture like any other. V1 drew them without waiting so that the drag
+  was not held back. The owner saw no stutter, so the second way of drawing a frame was not added.
+- A window dragged onto a display of another scale while it is being resized keeps the old style until
+  the button is let go. V1 did the same.
+- The count of these frames in the log includes one for which SDL had no picture.
+- No automated test covers the function. It was run by resizing the window through Windows' own calls,
+  on Direct3D 12 and, for the first time on screen, on Vulkan.
+
+Round 1 of the review ran on Opus 5.6, removed a flag carried over from V1 that protected nothing here,
+and found nothing Required. Round 2, Codex, ran beside round 1 and not after it, on the file as round 1
+left it. It held the slice on one finding: a frame that failed after the loop's last look, when
+maximising for instance, ended as a successful run. The loop now reports it when it ends.
