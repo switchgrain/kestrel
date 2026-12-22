@@ -12,7 +12,7 @@ separately; nothing below is accepted until its slice is.
 | 3a | GPU device and Dear ImGui | Dear ImGui is drawn into the window through SDL GPU; every initialisation failure is checked. Accepted 2026-12-22 |
 | 3b | Docking | A dockspace with panes that can be dragged and docked. Accepted 2026-12-22 |
 | 4a | Design tokens | Every token generated from the design system's file and applied as the theme, dark and light. Accepted 2026-12-22 |
-| 4b | Fonts | The Geist and Noto fonts through FreeType, sized as V1 sizes them |
+| 4b | Fonts | The Geist and Noto fonts through FreeType, sized as V1 sizes them. Accepted 2026-12-22 |
 | 4c | Switching and scale | The theme switched while running; the style rebuilt when the display's scale changes |
 | 5 | Kestrel's own frame | The borderless window with V1's title bar and a status bar |
 | 6 | Shader fixture | One Slang shader compiled and drawn |
@@ -138,3 +138,24 @@ Left open, by agreement:
 Round 1 of the review ran on Opus 5.6 and found one Required fault, a generated comment that gave the
 order of a shadow's layers backwards. Round 2, Codex, accepted the C++ and found no wrong value; it held
 the generator on five kinds of malformed input, all of which it now refuses.
+
+## Slice 4b, fonts: what was accepted
+
+The owner accepted slice 4b on 2026-12-22. Fonts are embedded by a Python generator the build runs,
+chosen over Dear ImGui's `binary_to_compressed_c` and a CMake-only embed because it can also read each
+font's line height in ems, which removes V1's font parser from the running program.
+
+Left open, by agreement:
+
+- FreeType's pinned checksum is of what SourceForge served; Savannah could not be reached to compare.
+- A Kestrel given to anyone must carry the three font licence files and credit the FreeType Team.
+  Nothing packages them yet; that belongs to the release work.
+- FreeType is built whole. V1 builds only the modules a TrueType font needs.
+- A clean build of one preset takes about 80 seconds, up from about 40.
+- Letter spacing from the text styles is not applied.
+- No test would catch two faces swapped in the table; the sample of text styles in the window shows it.
+
+Round 1 of the review ran on Opus 5.6 and found one Required fault: `task tidy` failed on a fresh
+checkout. Round 2, Codex, accepted the C++ unchanged and found two Required faults in the build inputs:
+the font parser ignored a table's declared length, and a deleted font left an incremental build using
+its old embedded copy. All three were fixed.
