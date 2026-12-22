@@ -9,7 +9,8 @@ separately; nothing below is accepted until its slice is.
 | --- | --- | --- |
 | 1 | Logging | Lines reach the console and a log file, from any thread. Accepted 2026-12-22 |
 | 2 | Dependency rehearsal | SDL3 and Dear ImGui build from pinned sources; an empty window opens and closes cleanly. Accepted 2026-12-22 |
-| 3 | Host and docking | A dockspace with panes that can be dragged and docked; every initialisation failure is checked |
+| 3a | GPU device and Dear ImGui | Dear ImGui is drawn into the window through SDL GPU; every initialisation failure is checked. Accepted 2026-12-22 |
+| 3b | Docking | A dockspace with panes that can be dragged and docked |
 | 4 | Theme and fonts | V1's colours and Geist fonts through FreeType, dark and light |
 | 5 | Kestrel's own frame | The borderless window with V1's title bar and a status bar |
 | 6 | Shader fixture | One Slang shader compiled and drawn |
@@ -79,3 +80,22 @@ Left open, by agreement:
 - The event loop wakes every 100 ms when idle. Slice 3 replaces it with V1's pacing.
 - Kestrel needs Windows 10 version 1903 or later, for the UTF-8 manifest.
 - The plain C++ rewrite was reviewed independently for the owner and not through the two review rounds.
+
+## Slice 3a, GPU device and Dear ImGui: what was accepted
+
+Slice 3 was split in two at the owner's choice. 3a starts the GPU device and Dear ImGui and draws one
+small window each frame; on the development machine SDL picks its Direct3D 12 backend.
+
+Left open, by agreement:
+
+- Vulkan was run for three turns with exit code 0 by both reviewers; its window was not looked at.
+- The display's scale is read once at start-up. A window moved to a display of another scale keeps it.
+- While the window is being resized the last picture is stretched. V1 draws from inside Windows' resize
+  loop; that is a later slice.
+- The loop draws one frame every 100 ms when idle, and three without waiting after any input.
+- A debug build logs two harmless SDL warnings at start-up, about `WinPixEventRuntime.dll` and a
+  Direct3D feature check.
+- The picture of the window used as evidence was taken with a script kept under `build/`.
+
+Round 1 of the review ran on Opus 5.6 and found nothing Required. Round 2, Codex, found one Required
+defect, a discarded result of the GPU wait at shutdown, which was fixed.
