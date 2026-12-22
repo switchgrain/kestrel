@@ -2,3 +2,5 @@
 * text=auto eol=lf
 # Batch files must have CRLF line endings, or cmd.exe misreads labels.
 *.cmd text eol=crlf
+# Vendored code is stored byte for byte as upstream published it.
+third_party/** -text
