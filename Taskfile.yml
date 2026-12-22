@@ -61,6 +61,15 @@ tasks:
       # Through the wrapper, because the asan preset needs a run-time DLL that only it puts on PATH.
       - '{{.MSVC}} "build\{{.PRESET}}\kestrel.exe"'
 
+  # A stopgap until Kestrel can save pictures of itself from a start-up script.
+  shot:
+    desc: Build, then save a picture of Kestrel's window to build/shots/kestrel.png
+    deps: [build]
+    cmds:
+      - >-
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/capture-window.ps1
+        -Exe build/{{.PRESET}}/kestrel.exe -Out build/shots/kestrel.png
+
   format:
     desc: Rewrite first-party C++ files with clang-format
     cmds:

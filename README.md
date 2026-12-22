@@ -27,6 +27,7 @@ command inside its x64 build environment.
 | `task build` | `tools\with-msvc.cmd cmake --build --preset debug` | Compiles what changed |
 | `task test` | `tools\with-msvc.cmd ctest --preset debug` | Runs every test |
 | `task run` | `tools\with-msvc.cmd build\debug\kestrel.exe` | Runs Kestrel |
+| `task shot` | | Saves a picture of Kestrel's window to `build/shots/kestrel.png` |
 | `task format` | | Formats first-party C++ with clang-format |
 | `task format:check` | | Fails if a file is not formatted |
 | `task tidy` | | Runs clang-tidy with the checks in `.clang-tidy` |
@@ -61,7 +62,7 @@ and build again. Nothing detects those changes.
 | `src/platform/` | What Kestrel asks of the operating system, through SDL3: the settings folder |
 | `src/app/` | The command line, start-up and the event loop, and the executable's `main` |
 | `tests/` | A folder for each module under `src/` that has tests, and `support/` for the test harness |
-| `tools/` | `with-msvc.cmd`, the build-environment wrapper |
+| `tools/` | `with-msvc.cmd`, the build-environment wrapper, and `capture-window.ps1`, which pictures the window |
 | `docs/` | Policy documents, and `notes/` for records such as the bootstrap report |
 | `build/` | Generated output, one folder per preset. Not in Git |
 | `.downloads/` | Source archives of downloaded dependencies. Not in Git |
