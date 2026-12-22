@@ -7,9 +7,12 @@ Start with [AGENTS.md](AGENTS.md), then the four documents in [docs/](docs/).
 
 ## What you need
 
-- Windows x64.
+- Windows 10 version 1903 or later, x64. Kestrel's manifest makes its code page UTF-8, which older
+  versions of Windows ignore.
 - Visual Studio 2026 or its Build Tools, with the "Desktop development with C++" workload: MSVC
   toolset 14.52, Windows SDK 10.0.26100.0, and the bundled CMake, Ninja, clang-format and clang-tidy.
+- An internet connection the first time a preset is configured: the SDL3 source archive is downloaded
+  into `.downloads/`, checked against a recorded SHA-256, and kept there for later builds.
 - Git, on `PATH`. The `format`, `format:check` and `tidy` tasks ask it for the list of source files.
 - Optional: [Task](https://taskfile.dev) on `PATH`, for the short commands below.
 
@@ -49,13 +52,31 @@ and build again. Nothing detects those changes.
 
 | Path | Holds |
 | --- | --- |
-| `CMakeLists.txt` | The whole first-party build: three targets and two tests |
+| `CMakeLists.txt` | The whole first-party build: its libraries, the executable and the tests |
 | `CLAUDE.md` | What Claude Code does in addition to `AGENTS.md`: the two reviews before a pull request |
 | `CMakePresets.json` | The three presets above |
-| `cmake/` | The toolchain pin, the first-party compiler options, and the toolchain checks with their probe programs |
-| `src/base/` | Number types, the `Result` error convention, checked arithmetic |
-| `src/app/` | The executable's `main` |
-| `tests/` | One folder per module under `src/`, and `support/` for the test harness |
+| `cmake/` | The toolchain pin, the first-party compiler options, the toolchain checks with their probe programs, and `dependencies.cmake`, the record of every dependency |
+| `third_party/` | Vendored code, exactly as upstream published it |
+| `src/base/` | Number types, the `Result` error convention, checked arithmetic, the log |
+| `src/platform/` | What Kestrel asks of the operating system, through SDL3: the settings folder |
+| `src/app/` | The command line, start-up and the event loop, and the executable's `main` |
+| `tests/` | A folder for each module under `src/` that has tests, and `support/` for the test harness |
 | `tools/` | `with-msvc.cmd`, the build-environment wrapper |
 | `docs/` | Policy documents, and `notes/` for records such as the bootstrap report |
 | `build/` | Generated output, one folder per preset. Not in Git |
+| `.downloads/` | Source archives of downloaded dependencies. Not in Git |
+
+## Running Kestrel
+
+`task run` opens the window. The log goes to the console and to `kestrel.log` in the settings folder,
+`%APPDATA%\Kestrel V2`. If that file is in use by another Kestrel, this one writes to
+`kestrel.<UTC time>.log` beside it; if no file can be created, it runs with the console only.
+
+| Argument | Does |
+| --- | --- |
+| `--log-level LEVEL` | `debug`, `info`, `warning` or `error`; `info` if absent |
+| `--settings-folder PATH` | Uses `PATH` for the settings and the log |
+| `--frames N` | Exits after `N` turns of the event loop, from 1 to 1000000, or sooner if the window is closed; for tests |
+
+Kestrel exits with 0 on success, 1 when something it needed could not be started, and 2 when the command
+line is refused.

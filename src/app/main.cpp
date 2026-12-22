@@ -1,9 +1,13 @@
-// The Kestrel executable. At this stage it logs its version and how it was built. The app_smoke
-// test checks that it starts and exits with success.
+#include "app/run.hpp"
 
-#include "base/log.hpp"
+#include <string_view>
+#include <vector>
 
-int main() {
-    KESTREL_INFO("Kestrel {} (C++ {}, MSVC {})", KESTREL_VERSION, __cplusplus, _MSC_FULL_VER);
-    return 0;
+int main(int argument_count, char** argument_values) {
+    // The first item is the program's name.
+    std::vector<std::string_view> arguments;
+    for (int index = 1; index < argument_count; index += 1) {
+        arguments.emplace_back(argument_values[index]);
+    }
+    return kestrel::app::run(arguments);
 }

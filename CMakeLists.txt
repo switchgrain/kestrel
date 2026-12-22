@@ -1,7 +1,8 @@
 # Kestrel V2. The whole first-party build is in this file; the helpers it includes are in cmake/.
 cmake_minimum_required(VERSION 3.30)
 
-project(kestrel VERSION 0.0.0 LANGUAGES CXX)
+# C is for SDL3, which is built from source; Kestrel itself is C++.
+project(kestrel VERSION 0.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF) # no C++ modules, so no dependency-scanning step per file
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # build/<preset>/compile_commands.json, read by clang-tidy
@@ -20,6 +21,11 @@ include(toolchain_checks)
 kestrel_check_toolchain_pin()
 kestrel_check_toolchain_features()
 
+# Every program and DLL goes to the top of the build folder, so that kestrel.exe finds SDL3.dll
+# beside it.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+include(dependencies)
+
 # --- base: types, errors, checked arithmetic and the log. Depends on the standard library only.
 add_library(kestrel_base STATIC
     src/base/checked_math.cpp
@@ -33,10 +39,29 @@ add_library(kestrel_base STATIC
 target_include_directories(kestrel_base PUBLIC src) # first-party includes read "base/types.hpp"
 kestrel_first_party(kestrel_base)
 
-# --- app: the executable.
-add_executable(kestrel src/app/main.cpp)
-target_link_libraries(kestrel PRIVATE kestrel_base)
-target_compile_definitions(kestrel PRIVATE KESTREL_VERSION="${PROJECT_VERSION}")
+# --- platform: what Kestrel asks of the operating system, through SDL3.
+add_library(kestrel_platform STATIC
+    src/platform/places.cpp
+    src/platform/places.hpp
+)
+target_link_libraries(kestrel_platform PUBLIC kestrel_base PRIVATE SDL3::SDL3)
+kestrel_first_party(kestrel_platform)
+
+# --- app: start-up and the event loop, as a library so that tests can call into it, and the
+# executable, which is only main.
+add_library(kestrel_app STATIC
+    src/app/arguments.cpp
+    src/app/arguments.hpp
+    src/app/run.cpp
+    src/app/run.hpp
+)
+target_link_libraries(kestrel_app PUBLIC kestrel_base PRIVATE kestrel_platform imgui SDL3::SDL3)
+target_compile_definitions(kestrel_app PRIVATE KESTREL_VERSION="${PROJECT_VERSION}")
+kestrel_first_party(kestrel_app)
+
+# The manifest makes the process's code page UTF-8; main relies on it for its arguments.
+add_executable(kestrel src/app/main.cpp src/app/kestrel.manifest)
+target_link_libraries(kestrel PRIVATE kestrel_app)
 kestrel_first_party(kestrel)
 
 # --- tests: one executable per module, run by CTest.
@@ -55,6 +80,37 @@ target_link_libraries(kestrel_base_tests PRIVATE kestrel_base)
 kestrel_first_party(kestrel_base_tests)
 add_test(NAME base COMMAND kestrel_base_tests)
 
-# The executable starts and exits with success. The test has no output pattern on purpose: with
-# one, CTest would stop looking at the exit code.
-add_test(NAME app_smoke COMMAND kestrel)
+add_executable(kestrel_app_tests
+    tests/app/arguments_test.cpp
+    tests/support/check.hpp
+)
+target_include_directories(kestrel_app_tests PRIVATE tests)
+target_link_libraries(kestrel_app_tests PRIVATE kestrel_app)
+kestrel_first_party(kestrel_app_tests)
+add_test(NAME app COMMAND kestrel_app_tests)
+
+# The two tests below run the executable through cmake/run_and_expect.cmake, which checks the
+# exact exit code and what the run wrote. They have a short time limit, so that a Kestrel that
+# never leaves its event loop fails the test instead of holding it for CTest's default of 25
+# minutes. Each has a settings folder of its own, so that a test never writes to the user's.
+set(run_and_expect "${PROJECT_SOURCE_DIR}/cmake/run_and_expect.cmake")
+
+# Kestrel opens a real window, runs exactly three turns of its event loop and exits with 0; its
+# log says so. It needs a desktop session: the video driver is named, so that SDL cannot fall back
+# on one that draws nothing. The folder's name has a character outside ASCII, to show that such a
+# path survives the command line.
+set(window_settings "${CMAKE_BINARY_DIR}/test-settings-井")
+add_test(NAME app_window
+    COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=0 "-DEXPECT_FILE=${window_settings}/kestrel.log"
+            "-DEXPECT_TEXT_1= Opened the window, " "-DEXPECT_TEXT_2= Left the event loop after 3 turns"
+            -P "${run_and_expect}" -- $<TARGET_FILE:kestrel> --frames 3 --settings-folder "${window_settings}")
+set_tests_properties(app_window PROPERTIES LABELS "window" ENVIRONMENT "SDL_VIDEO_DRIVER=windows")
+
+# An argument Kestrel does not know is refused with exit code 2 before anything is opened: the
+# settings folder given before it is never created.
+set(refused_settings "${CMAKE_BINARY_DIR}/test-settings-refused")
+add_test(NAME app_refuses_an_unknown_argument
+    COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=2 "-DEXPECT_NO_FILE=${refused_settings}" -P "${run_and_expect}"
+            -- $<TARGET_FILE:kestrel> --settings-folder "${refused_settings}" --no-such-argument)
+
+set_tests_properties(app_window app_refuses_an_unknown_argument PROPERTIES TIMEOUT 30)
