@@ -20,18 +20,21 @@ include(toolchain_checks)
 kestrel_check_toolchain_pin()
 kestrel_check_toolchain_features()
 
-# --- base: types, errors and checked arithmetic. Depends on the standard library only.
+# --- base: types, errors, checked arithmetic and the log. Depends on the standard library only.
 add_library(kestrel_base STATIC
     src/base/checked_math.cpp
     src/base/checked_math.hpp
+    src/base/log.cpp
+    src/base/log.hpp
     src/base/result.hpp
     src/base/types.hpp
 )
 target_include_directories(kestrel_base PUBLIC src) # first-party includes read "base/types.hpp"
 kestrel_first_party(kestrel_base)
 
-# --- app: the executable. It links nothing of Kestrel's yet.
+# --- app: the executable.
 add_executable(kestrel src/app/main.cpp)
+target_link_libraries(kestrel PRIVATE kestrel_base)
 target_compile_definitions(kestrel PRIVATE KESTREL_VERSION="${PROJECT_VERSION}")
 kestrel_first_party(kestrel)
 
@@ -39,7 +42,10 @@ kestrel_first_party(kestrel)
 enable_testing()
 
 add_executable(kestrel_base_tests
+    tests/base/base_tests.cpp
+    tests/base/base_tests.hpp
     tests/base/checked_math_test.cpp
+    tests/base/log_test.cpp
     tests/support/check.hpp
 )
 target_include_directories(kestrel_base_tests PRIVATE tests)

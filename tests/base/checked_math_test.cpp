@@ -1,3 +1,4 @@
+#include "base/base_tests.hpp"
 #include "base/checked_math.hpp"
 #include "support/check.hpp"
 
@@ -58,10 +59,9 @@ void a_refusal_names_the_operands() {
 
 } // namespace
 
-int main() {
+void test_checked_math() {
     products_that_fit_are_returned();
     the_limits_themselves_fit();
     products_outside_the_range_are_refused();
     a_refusal_names_the_operands();
-    return kestrel::test::exit_code();
 }

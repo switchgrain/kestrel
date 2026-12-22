@@ -11,6 +11,7 @@ namespace kestrel {
 // What kind of failure occurred. A caller branches on this, never on the message text.
 enum class ErrorCode {
     overflow, // an integer calculation left the range of its type
+    io,       // a file or folder could not be created, read or written
 };
 
 struct Error {
