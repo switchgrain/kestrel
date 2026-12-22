@@ -1,4 +1,4 @@
-# Text files are stored with LF and checked out as the platform prefers.
-* text=auto
+# Text files have LF line endings, in the repository and in the working folder, on every machine.
+* text=auto eol=lf
 # Batch files must have CRLF line endings, or cmd.exe misreads labels.
 *.cmd text eol=crlf
