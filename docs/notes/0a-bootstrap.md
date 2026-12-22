@@ -107,7 +107,7 @@ Nothing in the V1 checkout was changed.
 - The toolset and SDK versions are written in two files, `tools/with-msvc.cmd` and
   `cmake/toolchain_pin.cmake`, because a batch file and CMake share no configuration format.
 - No test framework was added. The harness is 30 lines in `tests/support/check.hpp`.
-- No continuous integration, no remote, no commit.
+- No continuous integration.
 
 ## Independent review
 
