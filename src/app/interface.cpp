@@ -1,5 +1,6 @@
 #include "app/interface.hpp"
 
+#include "app/shader_fixture.hpp"
 #include "base/log.hpp"
 #include "ui/fonts.hpp"
 #include "ui/icons.hpp"
@@ -84,6 +85,9 @@ void build_text_sample(SDL_GPUDevice* device) {
     ui::pop_text();
 
     ImGui::Text("Dear ImGui %s, drawn by SDL's %s backend", IMGUI_VERSION, SDL_GetGPUDeviceDriver(device));
+
+    // A triangle from a shader of Kestrel's own, until there is a 3D view to draw.
+    shader_fixture(96.0F);
 
     struct Sample {
         ui::Text style;

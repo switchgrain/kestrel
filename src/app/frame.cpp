@@ -1,6 +1,7 @@
 #include "app/frame.hpp"
 
 #include "app/interface.hpp"
+#include "app/shader_fixture.hpp"
 #include "base/log.hpp"
 #include "ui/theme.hpp"
 
@@ -65,6 +66,7 @@ bool draw_frame(SDL_Window* window, SDL_GPUDevice* device, ui::Theme theme, Titl
             return false;
         }
         ImGui_ImplSDLGPU3_RenderDrawData(draw_data, commands, pass);
+        draw_shader_fixture(commands, pass);
         SDL_EndGPURenderPass(pass);
         KESTREL_DEBUG("Drew a frame");
     }

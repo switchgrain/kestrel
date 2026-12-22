@@ -108,6 +108,18 @@ target_include_directories(kestrel_ui PRIVATE "${font_files_folder}" PUBLIC "${i
 target_link_libraries(kestrel_ui PUBLIC kestrel_base imgui)
 kestrel_first_party(kestrel_ui)
 
+# Kestrel's shaders, compiled for Vulkan and Direct3D 12 and written as C++ data by
+# tools/shaders/generate.py. For now there is one, the fixture.
+set(shader_data_folder "${CMAKE_BINARY_DIR}/generated/shaders")
+add_custom_command(
+    OUTPUT "${shader_data_folder}/shader_data.cpp" "${shader_data_folder}/shader_data.hpp"
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/shaders/generate.py" "${KESTREL_SLANGC}"
+            "${KESTREL_DXC_FOLDER}" "${shader_data_folder}" "${PROJECT_SOURCE_DIR}/src/app/shader_fixture.slang"
+    DEPENDS "${PROJECT_SOURCE_DIR}/tools/shaders/generate.py" "${PROJECT_SOURCE_DIR}/src/app/shader_fixture.slang"
+    COMMENT "Compiling the shaders and writing them as C++ data"
+    VERBATIM
+)
+
 # --- app: start-up and the event loop, as a library so that tests can call into it, and the
 # executable, which is only main.
 add_library(kestrel_app STATIC
@@ -119,9 +131,15 @@ add_library(kestrel_app STATIC
     src/app/interface.hpp
     src/app/run.cpp
     src/app/run.hpp
+    src/app/shader_fixture.cpp
+    src/app/shader_fixture.hpp
+    src/app/shader_fixture.slang
     src/app/title_bar.cpp
     src/app/title_bar.hpp
+    "${shader_data_folder}/shader_data.cpp"
+    "${shader_data_folder}/shader_data.hpp"
 )
+target_include_directories(kestrel_app PRIVATE "${shader_data_folder}")
 target_link_libraries(kestrel_app PUBLIC kestrel_base kestrel_ui PRIVATE kestrel_platform imgui SDL3::SDL3)
 target_compile_definitions(kestrel_app PRIVATE KESTREL_VERSION="${PROJECT_VERSION}")
 kestrel_first_party(kestrel_app)
@@ -175,6 +193,8 @@ add_test(NAME ui COMMAND kestrel_ui_tests)
 # The generators' own tests, and that the committed token header is what its generator writes today.
 add_test(NAME icons_generator
     COMMAND Python3::Interpreter -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/icons" -p "*_test.py")
+add_test(NAME shaders_generator
+    COMMAND Python3::Interpreter -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/shaders" -p "*_test.py")
 add_test(NAME fonts_generator
     COMMAND Python3::Interpreter -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/fonts" -p "*_test.py")
 add_test(NAME tokens_generator

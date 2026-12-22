@@ -1,7 +1,8 @@
 # Generated build output: every CMake preset writes under build/.
 /build/
 
-# Source archives of downloaded dependencies, kept so that deleting build/ does not fetch them again.
+# Archives of downloaded dependencies, and Slang unpacked, kept so that deleting build/ does not
+# fetch them again.
 /.downloads/
 
 # Machine-specific settings stay out of the repository.

@@ -2,6 +2,7 @@
 
 #include "app/arguments.hpp"
 #include "app/frame.hpp"
+#include "app/shader_fixture.hpp"
 #include "app/title_bar.hpp"
 #include "base/defer.hpp"
 #include "base/log.hpp"
@@ -301,7 +302,7 @@ int start_and_run(std::span<const std::string_view> arguments) {
     }
     set_smallest_size(window);
 
-    // The GPU device. Kestrel's shaders will be SPIR-V for Vulkan and DXIL for Direct3D 12; Dear
+    // The GPU device. Kestrel's shaders are SPIR-V for Vulkan and DXIL for Direct3D 12; Dear
     // ImGui's own are DXBC on Direct3D 12. SDL picks the backend; SDL_GPU_DRIVER overrides it.
     // A debug build asks for the GPU's validation; what SDL reports of it arrives through
     // log_from_sdl.
@@ -370,6 +371,11 @@ int start_and_run(std::span<const std::string_view> arguments) {
         return EXIT_FAILED;
     }
     KESTREL_DEFER { ImGui_ImplSDLGPU3_Shutdown(); };
+
+    if (!create_shader_fixture(device, drawing.ColorTargetFormat)) {
+        return EXIT_FAILED;
+    }
+    KESTREL_DEFER { destroy_shader_fixture(device); };
 
     if (!run_event_loop(window, device, parsed->frames, parsed->theme)) {
         return EXIT_FAILED;
