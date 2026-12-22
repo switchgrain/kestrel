@@ -65,11 +65,11 @@ and build again. Nothing detects those changes.
 | `src/base/` | Number types, the `Result` error convention, checked arithmetic, the log |
 | `src/platform/` | What Kestrel asks of the operating system, through SDL3: the settings folder |
 | `src/ui/` | The design system as Dear ImGui sees it: the generated tokens and the theme |
-| `assets/design/` | The design system's own files, copied in: `tokens.json` |
+| `assets/design/` | The design system's own files, copied in: `tokens.json` and the 182 icons |
 | `assets/fonts/` | Geist, Geist Mono and the Noto fallbacks, with their licences. The build writes the fonts, not the licences, into the program |
 | `src/app/` | The command line, start-up and the event loop, and the executable's `main` |
 | `tests/` | A folder for each module under `src/` that has tests, and `support/` for the test harness |
-| `tools/` | `with-msvc.cmd`, the build-environment wrapper, `capture-window.ps1`, which pictures the window, `tokens/`, the design-token generator, and `fonts/`, which writes the fonts as C++ data during the build |
+| `tools/` | `with-msvc.cmd`, the build-environment wrapper, `capture-window.ps1`, which pictures the window, `tokens/`, the design-token generator, and `fonts/` and `icons/`, which write the fonts and the icons as C++ data during the build |
 | `docs/` | Policy documents, and `notes/` for records such as the bootstrap report |
 | `build/` | Generated output, one folder per preset. Not in Git |
 | `.downloads/` | Source archives of downloaded dependencies. Not in Git |

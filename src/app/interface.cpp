@@ -2,11 +2,13 @@
 
 #include "base/log.hpp"
 #include "ui/fonts.hpp"
+#include "ui/icons.hpp"
 
 #include <SDL3/SDL_gpu.h>
 #include <imgui.h>
 #include <imgui_internal.h> // the DockBuilder functions, which Dear ImGui keeps out of imgui.h
 
+#include <algorithm>
 #include <iterator>
 
 namespace kestrel::app {
@@ -117,6 +119,24 @@ void build_text_sample(SDL_GPUDevice* device, ui::Theme* wanted_theme) {
     }
 }
 
+// Every icon of the design system, at the two sizes it is used at. Hovering one shows its name.
+void build_icon_sheet() {
+    for (const float size : {ui::SIZE_ICON, ui::SIZE_ICON_LG}) {
+        const float step = size * ImGui::GetStyle().FontScaleDpi + ImGui::GetStyle().ItemSpacing.x;
+        const int columns = std::max(1, static_cast<int>(ImGui::GetContentRegionAvail().x / step));
+        for (int index = 0; index < ui::ICON_COUNT; index += 1) {
+            if (index % columns != 0) {
+                ImGui::SameLine();
+            }
+            ui::icon(static_cast<ui::Icon>(index), size);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("%s", ui::ICON_NAMES[index]);
+            }
+        }
+        ImGui::Spacing();
+    }
+}
+
 } // namespace
 
 void build_interface(SDL_GPUDevice* device, ui::Theme* wanted_theme) {
@@ -134,6 +154,8 @@ void build_interface(SDL_GPUDevice* device, ui::Theme* wanted_theme) {
         if (ImGui::Begin(pane.title)) {
             if (pane.dock == Dock::document) {
                 build_text_sample(device, wanted_theme);
+                ImGui::Separator();
+                build_icon_sheet();
             } else {
                 ImGui::TextDisabled("%s comes in a later phase.", pane.title);
             }

@@ -65,17 +65,36 @@ add_custom_command(
     VERBATIM
 )
 
+# The icons in assets/design/icons, written as lines in C++ by tools/icons/generate.py. Unlike the
+# fonts, the icons are whatever files are in the folder, so the list of them is written to a file
+# that the generated data depends on: adding or removing an icon then rebuilds it.
+set(icon_data_folder "${CMAKE_BINARY_DIR}/generated/icons")
+file(GLOB icon_files CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/design/icons/*.svg")
+file(GENERATE OUTPUT "${icon_data_folder}/icon_list.txt" CONTENT "${icon_files}")
+add_custom_command(
+    OUTPUT "${icon_data_folder}/icon_data.cpp" "${icon_data_folder}/icon_data.hpp"
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/icons/generate.py" "${icon_data_folder}"
+    DEPENDS "${PROJECT_SOURCE_DIR}/tools/icons/generate.py" "${icon_data_folder}/icon_list.txt" ${icon_files}
+    COMMENT "Writing the icons as C++ data"
+    VERBATIM
+)
+
 # --- ui: the design system as Dear ImGui sees it. tokens.hpp is generated from
 # assets/design/tokens.json by `task tokens` and committed.
 add_library(kestrel_ui STATIC
     "${font_files_folder}/font_files.cpp"
+    "${icon_data_folder}/icon_data.cpp"
     src/ui/fonts.cpp
     src/ui/fonts.hpp
+    src/ui/icons.cpp
+    src/ui/icons.hpp
     src/ui/theme.cpp
     src/ui/theme.hpp
     src/ui/tokens.hpp
 )
-target_include_directories(kestrel_ui PRIVATE "${font_files_folder}")
+# The fonts' data is used inside ui only. The icons' header names every icon, so whatever uses
+# ui needs it too.
+target_include_directories(kestrel_ui PRIVATE "${font_files_folder}" PUBLIC "${icon_data_folder}")
 target_link_libraries(kestrel_ui PUBLIC kestrel_base imgui)
 kestrel_first_party(kestrel_ui)
 
@@ -127,6 +146,7 @@ add_test(NAME app COMMAND kestrel_app_tests)
 
 add_executable(kestrel_ui_tests
     tests/ui/fonts_test.cpp
+    tests/ui/icons_test.cpp
     tests/ui/theme_test.cpp
     tests/ui/ui_tests.cpp
     tests/ui/ui_tests.hpp
@@ -138,6 +158,8 @@ kestrel_first_party(kestrel_ui_tests)
 add_test(NAME ui COMMAND kestrel_ui_tests)
 
 # The generators' own tests, and that the committed token header is what its generator writes today.
+add_test(NAME icons_generator
+    COMMAND Python3::Interpreter -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/icons" -p "*_test.py")
 add_test(NAME fonts_generator
     COMMAND Python3::Interpreter -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/fonts" -p "*_test.py")
 add_test(NAME tokens_generator
