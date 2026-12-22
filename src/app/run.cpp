@@ -108,6 +108,40 @@ void set_smallest_size(SDL_Window* window) {
     }
 }
 
+// What the event loop shares with redraw_while_resizing.
+struct Loop {
+    SDL_Window* window = nullptr;
+    SDL_GPUDevice* device = nullptr;
+    ui::Theme theme = ui::Theme::dark;
+    bool is_drawing = false; // a frame is being drawn now
+    bool has_failed = false; // a frame drawn while resizing could not be drawn
+    i64 drawn_while_resizing = 0;
+};
+
+// Draws a frame the moment the window's size changes. While an edge of the window is dragged,
+// Windows runs a loop of its own and the event loop below does not get a turn until the button is
+// let go; SDL still calls this, as it raises each event, from inside that loop.
+//
+// SDL calls this from C code, which an exception must never pass through.
+bool redraw_while_resizing(void* userdata, SDL_Event* event) {
+    Loop* loop = static_cast<Loop*>(userdata);
+    if (event->type != SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || loop->is_drawing || loop->has_failed) {
+        return true;
+    }
+    loop->is_drawing = true;
+    try {
+        // The title bar is not in use while the window changes size, so what it asks for in
+        // this frame is dropped.
+        TitleBarRequests requests;
+        loop->has_failed = !draw_frame(loop->window, loop->device, loop->theme, &requests);
+    } catch (...) {
+        loop->has_failed = true;
+    }
+    loop->is_drawing = false;
+    loop->drawn_while_resizing += 1;
+    return true; // SDL ignores what a watch returns
+}
+
 // Draws frames and handles events until the window is closed, or for `frames` turns. `theme` is
 // the one already applied. Returns false if a frame could not be drawn.
 bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int> frames, ui::Theme theme) {
@@ -116,6 +150,12 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
     // Otherwise a turn waits for an event, at most this long, and then draws once.
     constexpr int FRAMES_AFTER_INPUT = 3;
     constexpr Sint32 LONGEST_WAIT_MS = 100;
+
+    Loop loop = {.window = window, .device = device, .theme = theme};
+    if (!SDL_AddEventWatch(redraw_while_resizing, &loop)) {
+        KESTREL_WARNING("The window will not be redrawn while it is resized: {}", SDL_GetError());
+    }
+    KESTREL_DEFER { SDL_RemoveEventWatch(redraw_while_resizing, &loop); };
 
     i64 turns = 0;
     int frames_owed = FRAMES_AFTER_INPUT;
@@ -132,12 +172,15 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
             // No frame is being built here, so the style can be replaced at once.
             if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) {
                 const float scale = display_scale(window);
-                ui::apply_theme(theme, scale);
+                ui::apply_theme(loop.theme, scale);
                 set_smallest_size(window);
                 KESTREL_INFO("The display's scale is now {} %", static_cast<int>(scale * 100.0F));
             }
             frames_owed = FRAMES_AFTER_INPUT;
             has_event = SDL_PollEvent(&event);
+        }
+        if (loop.has_failed) {
+            break;
         }
         if (!running) {
             break; // closed: no frame for a window that is going away
@@ -146,12 +189,15 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
         // What the person asked for in the title bar is carried out here, once the frame is
         // finished: the whole style must not be replaced in the middle of one.
         TitleBarRequests requests;
-        if (!draw_frame(window, device, theme, &requests)) {
+        loop.is_drawing = true;
+        const bool was_drawn = draw_frame(window, device, loop.theme, &requests);
+        loop.is_drawing = false;
+        if (!was_drawn) {
             return false;
         }
         if (requests.switch_theme) {
-            theme = theme == ui::Theme::dark ? ui::Theme::light : ui::Theme::dark;
-            ui::apply_theme(theme, display_scale(window));
+            loop.theme = loop.theme == ui::Theme::dark ? ui::Theme::light : ui::Theme::dark;
+            ui::apply_theme(loop.theme, display_scale(window));
             frames_owed = FRAMES_AFTER_INPUT;
         }
         if (requests.minimize && !SDL_MinimizeWindow(window)) {
@@ -176,7 +222,14 @@ bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int
             running = false;
         }
     }
-    KESTREL_INFO("Left the event loop after {} turns", turns);
+    KESTREL_INFO("Left the event loop after {} turns and {} frames drawn while resizing", turns,
+                 loop.drawn_while_resizing);
+    // The watch can also fail after the loop's last look at it, when the window is maximised
+    // for instance. draw_frame has logged why, unless it threw.
+    if (loop.has_failed) {
+        KESTREL_ERROR("A frame could not be drawn while the window's size changed");
+        return false;
+    }
     return true;
 }
 
