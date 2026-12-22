@@ -6,6 +6,7 @@
 #include "base/log.hpp"
 #include "base/types.hpp"
 #include "platform/places.hpp"
+#include "ui/theme.hpp"
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
@@ -219,13 +220,13 @@ int start_and_run(std::span<const std::string_view> arguments) {
     io.IniFilename = nullptr; // Kestrel will keep the layout itself; Dear ImGui must not write imgui.ini
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable;
 
-    // Sizes and text follow the scale the display has at start-up; a window moved to a display
-    // of another scale keeps it. V1's colours and fonts come with the theme.
-    const float scale = SDL_GetWindowDisplayScale(window);
-    if (scale > 0.0F) {
-        ImGui::GetStyle().ScaleAllSizes(scale);
-        ImGui::GetStyle().FontScaleDpi = scale;
+    // The design system's sizes and colours, at the scale the display has at start-up; a window
+    // moved to a display of another scale keeps it. SDL returns 0 when it cannot tell the scale.
+    float scale = SDL_GetWindowDisplayScale(window);
+    if (scale <= 0.0F) {
+        scale = 1.0F;
     }
+    ui::apply_theme(parsed->theme, scale);
 
     if (!ImGui_ImplSDL3_InitForSDLGPU(window)) {
         KESTREL_ERROR("Could not connect Dear ImGui to the window");

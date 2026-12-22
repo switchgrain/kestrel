@@ -47,6 +47,16 @@ add_library(kestrel_platform STATIC
 target_link_libraries(kestrel_platform PUBLIC kestrel_base PRIVATE SDL3::SDL3)
 kestrel_first_party(kestrel_platform)
 
+# --- ui: the design system as Dear ImGui sees it. tokens.hpp is generated from
+# assets/design/tokens.json by `task tokens` and committed.
+add_library(kestrel_ui STATIC
+    src/ui/theme.cpp
+    src/ui/theme.hpp
+    src/ui/tokens.hpp
+)
+target_link_libraries(kestrel_ui PUBLIC kestrel_base imgui)
+kestrel_first_party(kestrel_ui)
+
 # --- app: start-up and the event loop, as a library so that tests can call into it, and the
 # executable, which is only main.
 add_library(kestrel_app STATIC
@@ -59,7 +69,7 @@ add_library(kestrel_app STATIC
     src/app/run.cpp
     src/app/run.hpp
 )
-target_link_libraries(kestrel_app PUBLIC kestrel_base PRIVATE kestrel_platform imgui SDL3::SDL3)
+target_link_libraries(kestrel_app PUBLIC kestrel_base kestrel_ui PRIVATE kestrel_platform imgui SDL3::SDL3)
 target_compile_definitions(kestrel_app PRIVATE KESTREL_VERSION="${PROJECT_VERSION}")
 kestrel_first_party(kestrel_app)
 
@@ -92,6 +102,22 @@ target_include_directories(kestrel_app_tests PRIVATE tests)
 target_link_libraries(kestrel_app_tests PRIVATE kestrel_app)
 kestrel_first_party(kestrel_app_tests)
 add_test(NAME app COMMAND kestrel_app_tests)
+
+add_executable(kestrel_ui_tests
+    tests/ui/theme_test.cpp
+    tests/support/check.hpp
+)
+target_include_directories(kestrel_ui_tests PRIVATE tests)
+target_link_libraries(kestrel_ui_tests PRIVATE kestrel_ui)
+kestrel_first_party(kestrel_ui_tests)
+add_test(NAME ui COMMAND kestrel_ui_tests)
+
+# The token generator: its own tests, and that the committed header is what it writes today.
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+add_test(NAME tokens_generator
+    COMMAND Python3::Interpreter -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/tokens" -p "*_test.py")
+add_test(NAME tokens_are_up_to_date
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/tokens/generate.py" --check)
 
 # The tests below run the executable through cmake/run_and_expect.cmake, which checks the
 # exact exit code and what the run wrote. They have a short time limit, so that a Kestrel that

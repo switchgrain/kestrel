@@ -13,6 +13,8 @@ Start with [AGENTS.md](AGENTS.md), then the four documents in [docs/](docs/).
   toolset 14.52, Windows SDK 10.0.26100.0, and the bundled CMake, Ninja, clang-format and clang-tidy.
 - An internet connection the first time a preset is configured: the SDL3 source archive is downloaded
   into `.downloads/`, checked against a recorded SHA-256, and kept there for later builds.
+- Python 3.10 or later on `PATH`, standard library only: for the generators under `tools/` and the tests that
+  check their output. Configuring looks for it.
 - Git, on `PATH`. The `format`, `format:check` and `tidy` tasks ask it for the list of source files.
 - Optional: [Task](https://taskfile.dev) on `PATH`, for the short commands below.
 
@@ -27,7 +29,8 @@ command inside its x64 build environment.
 | `task build` | `tools\with-msvc.cmd cmake --build --preset debug` | Compiles what changed |
 | `task test` | `tools\with-msvc.cmd ctest --preset debug` | Runs every test |
 | `task run` | `tools\with-msvc.cmd build\debug\kestrel.exe` | Runs Kestrel |
-| `task shot` | | Saves a picture of Kestrel's window to `build/shots/kestrel.png` |
+| `task tokens` | `python tools/tokens/generate.py` | Writes `src/ui/tokens.hpp` from the design system's tokens |
+| `task shot` | | Saves a picture of Kestrel's window to `build/shots/kestrel-dark.png`; `THEME=light` for the other |
 | `task format` | | Formats first-party C++ with clang-format |
 | `task format:check` | | Fails if a file is not formatted |
 | `task tidy` | | Runs clang-tidy with the checks in `.clang-tidy` |
@@ -60,9 +63,11 @@ and build again. Nothing detects those changes.
 | `third_party/` | Vendored code, exactly as upstream published it |
 | `src/base/` | Number types, the `Result` error convention, checked arithmetic, the log |
 | `src/platform/` | What Kestrel asks of the operating system, through SDL3: the settings folder |
+| `src/ui/` | The design system as Dear ImGui sees it: the generated tokens and the theme |
+| `assets/design/` | The design system's own files, copied in: `tokens.json` |
 | `src/app/` | The command line, start-up and the event loop, and the executable's `main` |
 | `tests/` | A folder for each module under `src/` that has tests, and `support/` for the test harness |
-| `tools/` | `with-msvc.cmd`, the build-environment wrapper, and `capture-window.ps1`, which pictures the window |
+| `tools/` | `with-msvc.cmd`, the build-environment wrapper, `capture-window.ps1`, which pictures the window, and `tokens/`, the design-token generator |
 | `docs/` | Policy documents, and `notes/` for records such as the bootstrap report |
 | `build/` | Generated output, one folder per preset. Not in Git |
 | `.downloads/` | Source archives of downloaded dependencies. Not in Git |
@@ -76,6 +81,7 @@ and build again. Nothing detects those changes.
 | Argument | Does |
 | --- | --- |
 | `--log-level LEVEL` | `debug`, `info`, `warning` or `error`; `info` if absent |
+| `--theme THEME` | `dark` or `light`; `dark` if absent |
 | `--settings-folder PATH` | Uses `PATH` for the settings and the log |
 | `--frames N` | Exits after `N` turns of the event loop, from 1 to 1000000, or sooner if the window is closed; for tests |
 

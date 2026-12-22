@@ -11,6 +11,7 @@
 param(
     [Parameter(Mandatory)] [string]$Exe,
     [Parameter(Mandatory)] [string]$Out,
+    [string]$Theme = "dark",
     [int]$WaitSeconds = 3
 )
 
@@ -41,7 +42,7 @@ $settings = Join-Path (Resolve-Path $outFolder).Path "settings"
 # read as a pattern and would delete shota.png.
 if (Test-Path -LiteralPath $outPath) { Remove-Item -LiteralPath $outPath -ErrorAction Stop }
 
-$kestrel = Start-Process -FilePath $exePath -ArgumentList "--settings-folder `"$settings`"" -PassThru `
+$kestrel = Start-Process -FilePath $exePath -ArgumentList "--theme $Theme --settings-folder `"$settings`"" -PassThru `
     -RedirectStandardError (Join-Path $outFolder "console.txt")
 $handle = $kestrel.Handle # PowerShell only reports the exit code of a process whose handle it has read
 Start-Sleep -Seconds $WaitSeconds

@@ -1,11 +1,12 @@
-# Short names for the commands in README.md. Each task runs one command through
-# tools/with-msvc.cmd, which supplies the pinned compiler, CMake, Ninja and LLVM tools.
+# Short names for the commands in README.md. The build tasks run their command through
+# tools/with-msvc.cmd, which supplies the pinned compiler, CMake, Ninja and LLVM tools; tokens runs
+# Python and shot runs PowerShell.
 #
 #   task build                 configure and build the debug preset
 #   task test PRESET=release   build and test another preset: debug, release or asan
 #
-# configure, build, test, run and tidy take PRESET. format and format:check work on the source
-# files, and clean deletes every preset's output.
+# configure, build, test, run, tidy and shot take PRESET. format and format:check work on the
+# source files, and clean deletes every preset's build output.
 version: '3'
 
 vars:
@@ -61,14 +62,21 @@ tasks:
       # Through the wrapper, because the asan preset needs a run-time DLL that only it puts on PATH.
       - '{{.MSVC}} "build\{{.PRESET}}\kestrel.exe"'
 
+  tokens:
+    desc: Write src/ui/tokens.hpp from the design system's tokens in assets/design/tokens.json
+    cmds:
+      - python tools/tokens/generate.py
+
   # A stopgap until Kestrel can save pictures of itself from a start-up script.
   shot:
-    desc: Build, then save a picture of Kestrel's window to build/shots/kestrel.png
+    desc: Build, then save a picture of Kestrel's window to build/shots/kestrel-<theme>.png (THEME=dark or light)
     deps: [build]
+    vars:
+      THEME: '{{.THEME | default "dark"}}'
     cmds:
       - >-
         powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/capture-window.ps1
-        -Exe build/{{.PRESET}}/kestrel.exe -Out build/shots/kestrel.png
+        -Exe build/{{.PRESET}}/kestrel.exe -Out build/shots/kestrel-{{.THEME}}.png -Theme {{.THEME}}
 
   format:
     desc: Rewrite first-party C++ files with clang-format
@@ -92,6 +100,6 @@ tasks:
         {{.COMPILED_SOURCES | splitLines | join " "}}
 
   clean:
-    desc: Delete all generated output
+    desc: Delete build/, every preset's output
     cmds:
       - cmd /c "if exist build rmdir /s /q build"

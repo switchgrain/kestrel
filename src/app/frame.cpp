@@ -2,6 +2,7 @@
 
 #include "app/interface.hpp"
 #include "base/log.hpp"
+#include "ui/theme.hpp"
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_gpu.h>
@@ -45,7 +46,8 @@ bool draw_frame(SDL_Window* window, SDL_GPUDevice* device) {
 
         SDL_GPUColorTargetInfo target = {};
         target.texture = picture;
-        target.clear_color = SDL_FColor{0.09F, 0.10F, 0.12F, 1.0F};
+        const ImVec4 background = ui::colour(ui::Colour::bg_viewport);
+        target.clear_color = SDL_FColor{background.x, background.y, background.z, background.w};
         target.load_op = SDL_GPU_LOADOP_CLEAR;
         target.store_op = SDL_GPU_STOREOP_STORE;
 

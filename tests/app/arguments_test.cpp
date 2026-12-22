@@ -91,6 +91,20 @@ void what_is_not_understood_is_refused() {
     KESTREL_CHECK(refused({"--log-level", "Debug"}, "--log-level Debug is not debug, info, warning or error"));
 }
 
+void each_theme_has_its_name() {
+    const auto theme_of = [](std::string_view name) -> std::optional<kestrel::ui::Theme> {
+        const Result<Arguments> parsed = parse({"--theme", name});
+        return parsed.has_value() ? std::optional(parsed->theme) : std::nullopt;
+    };
+    KESTREL_CHECK(theme_of("dark") == kestrel::ui::Theme::dark);
+    KESTREL_CHECK(theme_of("light") == kestrel::ui::Theme::light);
+    KESTREL_CHECK(refused({"--theme", "Dark"}, "--theme Dark is not dark or light"));
+    KESTREL_CHECK(refused({"--theme", "dark", "--theme", "light"}, "--theme is given twice"));
+
+    const Result<Arguments> absent = parse({});
+    KESTREL_CHECK(absent.has_value() && absent->theme == kestrel::ui::Theme::dark);
+}
+
 void a_missing_value_is_refused() {
     KESTREL_CHECK(refused({"--frames"}, "--frames needs a value after it"));
     KESTREL_CHECK(refused({"--log-level", "debug", "--settings-folder"}, "--settings-folder needs a value after it"));
@@ -118,6 +132,7 @@ int main() {
     a_settings_folder_is_read_as_utf8();
     the_frame_count_has_limits();
     what_is_not_understood_is_refused();
+    each_theme_has_its_name();
     a_missing_value_is_refused();
     an_argument_given_twice_is_refused();
     return kestrel::test::exit_code();
