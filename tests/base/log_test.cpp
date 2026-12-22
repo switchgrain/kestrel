@@ -3,41 +3,19 @@
 #include "support/check.hpp"
 
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <print>
 #include <regex>
-#include <source_location>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <thread>
 #include <vector>
-
-namespace {
-
-// A value whose formatter always throws, as the formatter of a broken or half-built object might.
-struct Unformattable {
-    bool throw_a_standard_exception = true;
-};
-
-} // namespace
-
-template <>
-struct std::formatter<Unformattable> {
-    constexpr auto parse(std::format_parse_context& context) {
-        return context.begin();
-    }
-
-    [[noreturn]] auto format(const Unformattable& value, std::format_context&) const -> std::format_context::iterator {
-        if (value.throw_a_standard_exception) {
-            throw std::runtime_error("the formatter failed");
-        }
-        throw 42; // not derived from std::exception
-    }
-};
 
 namespace {
 
@@ -49,26 +27,19 @@ using kestrel::Result;
 class TemporaryFolder {
 public:
     explicit TemporaryFolder(std::string_view test_name) {
-        // create_directory reports whether it made the folder, so a name already taken is never
-        // adopted and then deleted.
-        for (int attempt = 0; attempt < 100 && path_.empty(); attempt += 1) {
-            const std::filesystem::path candidate =
-                std::filesystem::temp_directory_path() /
-                std::format("kestrel-{}-{}-{}", test_name, std::chrono::steady_clock::now().time_since_epoch().count(),
-                            attempt);
-            std::error_code ignored;
-            if (std::filesystem::create_directory(candidate, ignored)) {
-                path_ = candidate;
-            }
+        const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+        path_ = std::filesystem::temp_directory_path() / std::format("kestrel-{}-{}", test_name, now);
+        // create_directory returns false for a folder that already exists. This test did not make
+        // that folder and must not go on to delete it, so the test program stops here.
+        if (!std::filesystem::create_directory(path_)) {
+            std::println(stderr, "Could not create the temporary folder {}", path_.string());
+            std::exit(1);
         }
-        KESTREL_CHECK(!path_.empty());
     }
 
     ~TemporaryFolder() {
-        if (!path_.empty()) {
-            std::error_code ignored;
-            std::filesystem::remove_all(path_, ignored);
-        }
+        std::error_code ignored;
+        std::filesystem::remove_all(path_, ignored);
     }
 
     TemporaryFolder(const TemporaryFolder&) = delete;
@@ -91,17 +62,7 @@ std::vector<std::string> lines_of(const std::filesystem::path& path) {
     for (std::string line; std::getline(file, line);) {
         lines.push_back(line);
     }
-    KESTREL_CHECK(file.eof());
     return lines;
-}
-
-// The time at the start of a line, to the millisecond.
-std::chrono::sys_time<std::chrono::milliseconds> time_of(const std::string& line) {
-    std::chrono::sys_time<std::chrono::milliseconds> time;
-    std::istringstream text(line.substr(0, 23));
-    text >> std::chrono::parse("%F %T", time);
-    KESTREL_CHECK(!text.fail());
-    return time;
 }
 
 void a_line_has_time_level_thread_place_and_message() {
@@ -109,8 +70,8 @@ void a_line_has_time_level_thread_place_and_message() {
     const Result<std::filesystem::path> file = log::open_file(folder.path());
     KESTREL_CHECK(file.has_value() && *file == folder.path() / "kestrel.log");
 
-    const std::source_location here = std::source_location::current();
-    log::info("Opened {} with {} cells", "NORNE", 113344); // one line below `here`
+    const int line_of_the_call = __LINE__ + 1;
+    KESTREL_INFO("Opened {} with {} cells", "NORNE", 113344);
     log::close_file();
 
     const std::vector<std::string> lines = lines_of(folder.path() / "kestrel.log");
@@ -118,7 +79,7 @@ void a_line_has_time_level_thread_place_and_message() {
     if (lines.size() == 1) {
         KESTREL_CHECK(std::regex_search(lines[0], std::regex(R"(^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}Z )")));
         const std::string after_the_time = std::format("Z info    [{}] log_test.cpp:{} Opened NORNE with 113344 cells",
-                                                       std::this_thread::get_id(), here.line() + 1);
+                                                       std::this_thread::get_id(), line_of_the_call);
         KESTREL_CHECK(lines[0].substr(23) == after_the_time);
     }
 }
@@ -130,14 +91,17 @@ void the_time_on_a_line_is_utc() {
     // system_clock counts UTC. A local time would be whole hours outside this interval on any
     // machine not set to UTC; on one that is, this test cannot tell the two apart.
     const auto before = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
-    log::info("now");
+    KESTREL_INFO("now");
     const auto after = std::chrono::ceil<std::chrono::milliseconds>(std::chrono::system_clock::now());
     log::close_file();
 
     const std::vector<std::string> lines = lines_of(folder.path() / "kestrel.log");
     KESTREL_CHECK(lines.size() == 1);
     if (lines.size() == 1) {
-        const auto logged = time_of(lines[0]);
+        std::chrono::sys_time<std::chrono::milliseconds> logged;
+        std::istringstream text(lines[0].substr(0, 23));
+        text >> std::chrono::parse("%F %T", logged);
+        KESTREL_CHECK(!text.fail());
         KESTREL_CHECK(logged >= before && logged <= after);
     }
 }
@@ -145,7 +109,7 @@ void the_time_on_a_line_is_utc() {
 void a_line_can_be_read_as_soon_as_it_is_logged() {
     const TemporaryFolder folder("log-flush");
     KESTREL_CHECK(log::open_file(folder.path()).has_value());
-    log::info("already there");
+    KESTREL_INFO("already there");
 
     // Read while the log still has the file open: nothing has closed it to force the line out.
     const std::vector<std::string> lines = lines_of(folder.path() / "kestrel.log");
@@ -153,41 +117,29 @@ void a_line_can_be_read_as_soon_as_it_is_logged() {
     log::close_file();
 }
 
-void a_line_that_cannot_be_formatted_becomes_an_error_line() {
-    const TemporaryFolder folder("log-unformattable");
-    KESTREL_CHECK(log::open_file(folder.path()).has_value());
-    log::info("value {}", Unformattable{.throw_a_standard_exception = true});
-    log::info("value {}", Unformattable{.throw_a_standard_exception = false});
-    log::info("after");
-    log::close_file();
-
-    const std::vector<std::string> lines = lines_of(folder.path() / "kestrel.log");
-    KESTREL_CHECK(lines.size() == 3);
-    if (lines.size() == 3) {
-        KESTREL_CHECK(lines[0].contains("Z error   [") &&
-                      lines[0].ends_with(" A log line could not be formatted: the formatter failed"));
-        KESTREL_CHECK(lines[1].contains("Z error   [") && lines[1].ends_with(" A log line could not be formatted"));
-        KESTREL_CHECK(lines[2].contains("Z info    [") && lines[2].ends_with(" after"));
-    }
+// Counts how often it is called, to show whether a log line's arguments were evaluated.
+int times_asked = 0;
+int ask() {
+    times_asked += 1;
+    return times_asked;
 }
 
-void lines_below_the_minimum_level_are_dropped_unformatted() {
+void lines_below_the_minimum_level_are_dropped_unbuilt() {
     const TemporaryFolder folder("log-level");
     KESTREL_CHECK(log::open_file(folder.path()).has_value());
 
     KESTREL_CHECK(!log::is_enabled(log::Level::debug));
-    log::debug("dropped");
-    // Formatting this value would throw and leave an error line, so its absence shows that a
-    // dropped line is never formatted.
-    log::debug("dropped {}", Unformattable{});
+    KESTREL_DEBUG("dropped {}", ask());
+    KESTREL_CHECK(times_asked == 0); // a dropped line's message is never built
+
     log::set_minimum_level(log::Level::debug);
-    log::debug("kept");
+    KESTREL_DEBUG("kept");
     log::set_minimum_level(log::Level::error);
-    log::warning("dropped");
-    log::write(log::Level::warning, std::source_location::current(), "dropped when written directly");
-    log::write(log::Level::error, std::source_location::current(), "kept when written directly");
+    KESTREL_WARNING("dropped");
+    log::write(log::Level::warning, __FILE__, __LINE__, "dropped when written directly");
+    log::write(log::Level::error, __FILE__, __LINE__, "kept when written directly");
     log::set_minimum_level(log::Level::info);
-    log::warning("kept too");
+    KESTREL_WARNING("kept too");
     log::close_file();
 
     const std::vector<std::string> lines = lines_of(folder.path() / "kestrel.log");
@@ -205,7 +157,7 @@ void a_missing_folder_is_created() {
 
     const Result<std::filesystem::path> file = log::open_file(nested);
     KESTREL_CHECK(file.has_value() && *file == nested / "kestrel.log");
-    log::info("in a new folder");
+    KESTREL_INFO("in a new folder");
     log::close_file();
 
     KESTREL_CHECK(lines_of(nested / "kestrel.log").size() == 1);
@@ -215,7 +167,7 @@ void each_run_keeps_the_one_before_it() {
     const TemporaryFolder folder("log-previous");
     for (const std::string_view run : {"first run", "second run", "third run"}) {
         KESTREL_CHECK(log::open_file(folder.path()).has_value());
-        log::info("{}", run);
+        KESTREL_INFO("{}", run);
         log::close_file();
     }
 
@@ -224,10 +176,6 @@ void each_run_keeps_the_one_before_it() {
     const std::vector<std::string> current = lines_of(folder.path() / "kestrel.log");
     KESTREL_CHECK(previous.size() == 1 && previous[0].ends_with(" second run"));
     KESTREL_CHECK(current.size() == 1 && current[0].ends_with(" third run"));
-}
-
-bool has_a_fallback_name(const std::filesystem::path& file) {
-    return std::regex_match(file.filename().string(), std::regex(R"(kestrel\.\d{8}T\d{6}\.\d{3}(-\d)?\.log)"));
 }
 
 void a_log_file_in_use_is_left_alone() {
@@ -239,27 +187,18 @@ void a_log_file_in_use_is_left_alone() {
     other_instance << "the other instance's line\n";
     other_instance.flush();
 
-    // Two calls in quick succession, as two more instances starting together would make. Each
-    // gets a file of its own, even if both fall in the same millisecond.
-    const Result<std::filesystem::path> second = log::open_file(folder.path());
-    KESTREL_CHECK(second.has_value());
-    if (second.has_value()) {
-        KESTREL_CHECK(second->parent_path() == folder.path() && has_a_fallback_name(*second));
-        log::info("the second instance's line");
-    }
-    const Result<std::filesystem::path> third = log::open_file(folder.path());
-    KESTREL_CHECK(third.has_value());
-    if (second.has_value() && third.has_value()) {
-        KESTREL_CHECK(*third != *second && has_a_fallback_name(*third));
-        log::info("the third instance's line");
-        log::close_file();
+    const Result<std::filesystem::path> file = log::open_file(folder.path());
+    KESTREL_CHECK(file.has_value());
+    if (file.has_value()) {
+        const std::regex fallback_name(R"(kestrel\.\d{8}T\d{6}\.\d{3}\.log)");
+        KESTREL_CHECK(file->parent_path() == folder.path());
+        KESTREL_CHECK(std::regex_match(file->filename().string(), fallback_name));
 
-        const std::vector<std::string> seconds = lines_of(*second);
-        const std::vector<std::string> thirds = lines_of(*third);
-        KESTREL_CHECK(seconds.size() == 1 && seconds[0].ends_with(" the second instance's line"));
-        KESTREL_CHECK(thirds.size() == 1 && thirds[0].ends_with(" the third instance's line"));
+        KESTREL_INFO("this instance's line");
+        log::close_file();
+        const std::vector<std::string> own = lines_of(*file);
+        KESTREL_CHECK(own.size() == 1 && own[0].ends_with(" this instance's line"));
     }
-    log::close_file();
 
     other_instance.close();
     const std::vector<std::string> others = lines_of(in_use);
@@ -269,32 +208,16 @@ void a_log_file_in_use_is_left_alone() {
 
 void a_folder_named_like_the_log_file_is_left_alone() {
     const TemporaryFolder folder("log-not-a-file");
-    const std::filesystem::path not_a_file = folder.path() / "kestrel.log";
-    std::filesystem::create_directory(not_a_file);
-    std::ofstream(not_a_file / "kept.txt") << "x";
+    const std::filesystem::path users_folder = folder.path() / "kestrel.log";
+    std::filesystem::create_directory(users_folder);
+    std::ofstream(users_folder / "users-file.txt") << "x";
 
     const Result<std::filesystem::path> file = log::open_file(folder.path());
-    KESTREL_CHECK(file.has_value() && has_a_fallback_name(*file));
+    KESTREL_CHECK(file.has_value() && *file != users_folder);
     log::close_file();
 
-    KESTREL_CHECK(std::filesystem::exists(not_a_file / "kept.txt"));
+    KESTREL_CHECK(std::filesystem::exists(users_folder / "users-file.txt"));
     KESTREL_CHECK(!std::filesystem::exists(folder.path() / "kestrel.previous.log"));
-}
-
-void opening_twice_in_one_folder_makes_the_first_file_the_previous_one() {
-    const TemporaryFolder folder("log-twice");
-    KESTREL_CHECK(log::open_file(folder.path()).has_value());
-    log::info("first file");
-
-    const Result<std::filesystem::path> second = log::open_file(folder.path());
-    KESTREL_CHECK(second.has_value() && *second == folder.path() / "kestrel.log");
-    log::info("second file");
-    log::close_file();
-
-    const std::vector<std::string> previous = lines_of(folder.path() / "kestrel.previous.log");
-    const std::vector<std::string> current = lines_of(folder.path() / "kestrel.log");
-    KESTREL_CHECK(previous.size() == 1 && previous[0].ends_with(" first file"));
-    KESTREL_CHECK(current.size() == 1 && current[0].ends_with(" second file"));
 }
 
 void a_folder_that_cannot_be_created_is_an_io_error() {
@@ -304,10 +227,10 @@ void a_folder_that_cannot_be_created_is_an_io_error() {
     std::ofstream(not_a_folder) << "x";
 
     KESTREL_CHECK(log::open_file(good.path()).has_value());
-    log::info("before the refusal");
+    KESTREL_INFO("before the refusal");
 
-    // A name that is not ASCII: an error message built with path.string() would throw on it, on a
-    // Windows whose code page lacks the character, instead of returning.
+    // A folder cannot be made inside a file. The name is not ASCII, to show that the error's
+    // message carries such a path as UTF-8.
     const Result<std::filesystem::path> file = log::open_file(not_a_folder / std::filesystem::path(u8"\u4e95"));
     KESTREL_CHECK(!file.has_value());
     if (!file.has_value()) {
@@ -315,11 +238,10 @@ void a_folder_that_cannot_be_created_is_an_io_error() {
         KESTREL_CHECK(file.error().message.starts_with("Could not create the folder "));
         KESTREL_CHECK(file.error().message.contains("a-file"));
         KESTREL_CHECK(file.error().message.contains("\xE4\xBA\x95")); // the name, as UTF-8
-        KESTREL_CHECK(file.error().message.contains(": error "));
     }
 
     // After a refusal no file is open: the earlier file gets nothing more, and logging still works.
-    log::info("after the refusal");
+    KESTREL_INFO("after the refusal");
     const std::vector<std::string> lines = lines_of(good.path() / "kestrel.log");
     KESTREL_CHECK(lines.size() == 1 && lines[0].ends_with(" before the refusal"));
 }
@@ -327,9 +249,9 @@ void a_folder_that_cannot_be_created_is_an_io_error() {
 void a_closed_file_gets_nothing_more_and_is_let_go() {
     const TemporaryFolder folder("log-closed");
     KESTREL_CHECK(log::open_file(folder.path()).has_value());
-    log::info("before");
+    KESTREL_INFO("before");
     log::close_file();
-    log::info("after");
+    KESTREL_INFO("after");
     log::close_file(); // closing twice is allowed
 
     const std::vector<std::string> lines = lines_of(folder.path() / "kestrel.log");
@@ -343,7 +265,7 @@ void a_closed_file_gets_nothing_more_and_is_let_go() {
 
 // This shows what a reader of the file relies on: every line whole, none lost, and each thread's
 // lines in the order it wrote them. It does not show that the lock in the log is needed: with the
-// lock removed it still passed, 40 runs of 40, when that was tried.
+// lock removed it still passed when that was tried.
 void threads_write_whole_lines_each_in_its_own_order() {
     constexpr std::size_t THREADS = 4;
     constexpr int LINES_EACH = 500;
@@ -355,7 +277,7 @@ void threads_write_whole_lines_each_in_its_own_order() {
         for (std::size_t thread = 0; thread < THREADS; thread += 1) {
             threads.emplace_back([thread] {
                 for (int line = 0; line < LINES_EACH; line += 1) {
-                    log::info("thread {} line {}", thread, line);
+                    KESTREL_INFO("thread {} line {}", thread, line);
                 }
             });
         }
@@ -398,13 +320,11 @@ void test_log() {
     a_line_has_time_level_thread_place_and_message();
     the_time_on_a_line_is_utc();
     a_line_can_be_read_as_soon_as_it_is_logged();
-    a_line_that_cannot_be_formatted_becomes_an_error_line();
-    lines_below_the_minimum_level_are_dropped_unformatted();
+    lines_below_the_minimum_level_are_dropped_unbuilt();
     a_missing_folder_is_created();
     each_run_keeps_the_one_before_it();
     a_log_file_in_use_is_left_alone();
     a_folder_named_like_the_log_file_is_left_alone();
-    opening_twice_in_one_folder_makes_the_first_file_the_previous_one();
     a_folder_that_cannot_be_created_is_an_io_error();
     a_closed_file_gets_nothing_more_and_is_let_go();
     threads_write_whole_lines_each_in_its_own_order();

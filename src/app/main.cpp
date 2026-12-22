@@ -4,6 +4,6 @@
 #include "base/log.hpp"
 
 int main() {
-    kestrel::log::info("Kestrel {} (C++ {}, MSVC {})", KESTREL_VERSION, __cplusplus, _MSC_FULL_VER);
+    KESTREL_INFO("Kestrel {} (C++ {}, MSVC {})", KESTREL_VERSION, __cplusplus, _MSC_FULL_VER);
     return 0;
 }

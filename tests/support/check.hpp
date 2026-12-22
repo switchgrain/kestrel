@@ -21,7 +21,6 @@ inline void check(bool passed, std::string_view expression,
     }
 }
 
-// The value a test's main returns.
 [[nodiscard]] inline int exit_code() {
     return failure_count == 0 ? 0 : 1;
 }

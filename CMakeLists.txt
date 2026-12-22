@@ -24,6 +24,7 @@ kestrel_check_toolchain_features()
 add_library(kestrel_base STATIC
     src/base/checked_math.cpp
     src/base/checked_math.hpp
+    src/base/defer.hpp
     src/base/log.cpp
     src/base/log.hpp
     src/base/result.hpp
@@ -45,6 +46,7 @@ add_executable(kestrel_base_tests
     tests/base/base_tests.cpp
     tests/base/base_tests.hpp
     tests/base/checked_math_test.cpp
+    tests/base/defer_test.cpp
     tests/base/log_test.cpp
     tests/support/check.hpp
 )

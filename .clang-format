@@ -19,7 +19,12 @@ AllowShortLoopsOnASingleLine: false
 AllowShortBlocksOnASingleLine: Never
 AllowShortCaseLabelsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: Empty
-AllowShortLambdasOnASingleLine: Inline
+AllowShortLambdasOnASingleLine: All
+
+# KESTREL_DEFER { release(thing); }; is a lambda underneath. Told so, the formatter keeps a short
+# one on its line, beside the acquisition it belongs to.
+Macros:
+  - KESTREL_DEFER=const auto deferred = [&]()
 
 # `i32* pointer`, `const Grid& grid`.
 PointerAlignment: Left
