@@ -13,7 +13,7 @@ separately; nothing below is accepted until its slice is.
 | 3b | Docking | A dockspace with panes that can be dragged and docked. Accepted 2026-12-22 |
 | 4a | Design tokens | Every token generated from the design system's file and applied as the theme, dark and light. Accepted 2026-12-22 |
 | 4b | Fonts | The Geist and Noto fonts through FreeType, sized as V1 sizes them. Accepted 2026-12-22 |
-| 4c | Switching and scale | The theme switched while running; the style rebuilt when the display's scale changes |
+| 4c | Switching and scale | The theme switched while running; the style rebuilt when the display's scale changes. Accepted 2026-12-22 |
 | 5 | Kestrel's own frame | The borderless window with V1's title bar and a status bar |
 | 6 | Shader fixture | One Slang shader compiled and drawn |
 | 7 | Headless and evidence | `--headless` starts with no window or GPU; screenshots in both themes; layout restored |
@@ -159,3 +159,20 @@ Round 1 of the review ran on Opus 5.6 and found one Required fault: `task tidy` 
 checkout. Round 2, Codex, accepted the C++ unchanged and found two Required faults in the build inputs:
 the font parser ignored a table's declared length, and a deleted font left an incremental build using
 its old embedded copy. All three were fixed.
+
+## Slice 4c, switching and scale: what was accepted
+
+The owner accepted slice 4c on 2026-12-22. It closes the gap left open in slice 3a, where the display's
+scale was read once at start-up.
+
+Left open, by agreement:
+
+- The theme is not remembered between runs. That needs a settings file, which comes with slice 7.
+- The Dark and Light buttons in the document pane stand in for the title bar's theme button, slice 5.
+- The docks keep their pixel sizes when the scale changes.
+- No automated test covers switching or the scale change. Both were checked by temporary edits and by a
+  synthetic click through SDL's event queue.
+- A real change of display scale has not been tried: neither moving the window between displays nor
+  changing Windows' scaling while Kestrel runs.
+
+Round 1 of the review ran on Opus 5.6. Neither round found anything Required.
