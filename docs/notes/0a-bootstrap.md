@@ -1,6 +1,11 @@
 # Phase 0A — bootstrap report
 
-Status: submitted for owner review on 2026-12-22. Nothing here is accepted until the owner says so.
+Status: accepted by the owner on 2026-12-22, with these decisions:
+
+- Indentation is four spaces. The bootstrap was first written with tabs.
+- The `base` types, the `Result` convention and Task as the entry point are approved.
+- The small test harness stays until the tests need more; a test framework is chosen then.
+- Logging is to be designed properly and early, before code depends on ad hoc output.
 
 ## The toolchain, as found on the development machine
 
