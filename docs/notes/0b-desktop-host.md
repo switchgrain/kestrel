@@ -18,7 +18,7 @@ separately; nothing below is accepted until its slice is.
 | 5b | Kestrel's own frame | The borderless window with V1's title bar, its buttons present but mostly idle, and a placeholder status bar. Accepted 2026-12-22 |
 | 5c | Drawing while resizing | The window redraws as its edge is dragged. Accepted 2026-12-22 |
 | 6 | Shader fixture | One Slang shader compiled when building for Direct3D 12 and Vulkan, and drawn as a triangle. Accepted 2026-12-22 |
-| 7 | Headless and evidence | `--headless` starts with no window or GPU; screenshots in both themes; layout restored |
+| 7 | Headless and evidence | `--headless` starts with no window or GPU; pictures in both themes; the layout and the theme remembered between runs. Accepted 2026-12-22 |
 
 ## Decisions the owner made
 
@@ -297,3 +297,51 @@ view. The reviewer's own reproduction was not run again against the fix. Round 2
 round 1 and held the slice on three findings: a triangle marked in a frame with no picture was drawn
 in the next at old coordinates, the generator accepted more than SDL's four uniform buffers, and the
 Vulkan gap above. The first two are fixed; the third is the owner's decision recorded here.
+
+## Slice 7, headless and evidence: what was accepted
+
+The owner accepted slice 7 on 2026-12-22. It was built on `main`, at the owner's choice, and not on a
+branch.
+
+- `--headless` is a flag with no value. Kestrel opens its log, logs the versions, says that there is
+  nothing to run yet and exits with 0 before SDL's video or the GPU is started. Nothing can drive it
+  until the document and automation exist.
+- The theme is kept in `settings.txt` in the settings folder as `theme = light`, in plain
+  `name = value` lines read by Kestrel's own code. `--theme` wins for that run, and the theme in use at
+  a clean exit is the one saved. JSON, and with it a parser, waits for the project's format.
+- The layout is Dear ImGui's own text in `layout.ini`, which Kestrel reads before the first frame and
+  writes when Dear ImGui reports a change and at a clean exit. The file goes when Kestrel has docking of
+  its own.
+- A settings file that is missing is not a fault and causes no warning; the log says which theme is in
+  use. One that cannot be read causes a warning. The proposal had said a warning for both.
+- Pictures stay with `tools/capture-window.ps1`, which now removes its own `layout.ini` first so that a
+  picture shows the default layout. Both themes were pictured and looked at.
+
+Left open, by agreement:
+
+- **Dock sizes are remembered in pixels, but the window always opens at 1280 by 800.** A dock widened
+  in a maximised window squeezes the document area at the next start: a right dock of 1000 pixels left
+  the 3D window 32 pixels wide. Remembering the window's size and place, which was left out of this
+  slice, is the fix. Deleting `layout.ini` recovers.
+- A layout saved at one display scale is loaded unchanged at another.
+- A settings file that another program holds open at start is read as absent, and overwritten with the
+  defaults at exit.
+- A theme switch is lost if Kestrel later stops badly; a change of layout is kept.
+- Two Kestrels that close at the same instant write through one temporary file, and one save can fail
+  or be mixed with the other.
+- No size limit is put on the two files.
+- The test of restoring runs the default arrangement twice. That a changed arrangement comes back was
+  shown once by hand, by starting Kestrel on an altered `layout.ini` and looking at the picture. A
+  seeded layout in a test would depend on the size of the display.
+- The settings tests of two presets run at the same moment share one temporary folder.
+- Not tried by the agent: switching the theme by its button, dragging panes, and the save a few seconds
+  after a pane is moved.
+
+Round 1 of the review ran on Opus 5.6. It made the event loop hold the theme in one place and removed a
+return value nobody read. It held the slice on one finding: the window test failed on its second run in
+a build folder, because a clean exit now leaves a layout behind; the test now starts from an empty
+folder. It also showed that the check for a failed read could not fire, which is corrected. Round 2,
+Codex, ran after round 1 and held the slice on four findings. One is fixed: a layout with every pane
+floating was replaced by the default one, because Dear ImGui does not keep an empty dock space. The
+missing warning, the size limit and the shared temporary file are recorded above with the reasons.
+Of its recommendations, the settings are now saved after the last check of the GPU and not before.
