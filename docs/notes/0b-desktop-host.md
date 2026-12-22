@@ -14,7 +14,9 @@ separately; nothing below is accepted until its slice is.
 | 4a | Design tokens | Every token generated from the design system's file and applied as the theme, dark and light. Accepted 2026-12-22 |
 | 4b | Fonts | The Geist and Noto fonts through FreeType, sized as V1 sizes them. Accepted 2026-12-22 |
 | 4c | Switching and scale | The theme switched while running; the style rebuilt when the display's scale changes. Accepted 2026-12-22 |
-| 5 | Kestrel's own frame | The borderless window with V1's title bar and a status bar |
+| 5a | Icons | The design system's 182 icons, cut into lines when building and drawn by Kestrel. Accepted 2026-12-22 |
+| 5b | Kestrel's own frame | The borderless window with V1's title bar, its buttons present but mostly idle, and a placeholder status bar |
+| 5c | Drawing while resizing | The window redraws as its edge is dragged |
 | 6 | Shader fixture | One Slang shader compiled and drawn |
 | 7 | Headless and evidence | `--headless` starts with no window or GPU; screenshots in both themes; layout restored |
 
@@ -176,3 +178,22 @@ Left open, by agreement:
   changing Windows' scaling while Kestrel runs.
 
 Round 1 of the review ran on Opus 5.6. Neither round found anything Required.
+
+## Slice 5a, icons: what was accepted
+
+The owner accepted slice 5a on 2026-12-22. Curves are cut into straight pieces because a GPU draws
+straight edges; V1 does that when it starts, and V2 does it when building, so that the running program
+has no SVG reader. All 182 icons are generated, at the owner's choice, though the title bar needs six.
+
+Left open, by agreement:
+
+- Nothing was run on a display scaled above 100 %. The rule that picks the line width from the icon's
+  logical size rests on arithmetic and on V1's code.
+- The generator accepts doubled or trailing commas in a path and an arc flag written `1.0`; they read as
+  what they mean. It does not detect a filled shape that crosses itself or has a hole; no icon has one.
+- The sheet of icons in the document pane is cut off at the larger size. It is a placeholder.
+- One capture of the window with `task shot` failed and worked when repeated; the cause is not known.
+
+Round 1 of the review ran on Opus 5.6 and found one Required fault: the line width was chosen from the
+size in real pixels. Round 2, Codex, accepted the C++, the build and all 182 icons, and held the
+generator on inputs it had not met; the ones that could draw a wrong picture are now refused or corrected.
