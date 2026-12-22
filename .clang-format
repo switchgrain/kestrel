@@ -4,8 +4,8 @@ BasedOnStyle: LLVM
 Language: Cpp
 Standard: Latest
 
-# Four-column tab indentation; spaces only to align within a line.
-UseTab: ForIndentation
+# Four spaces per level, never a tab character.
+UseTab: Never
 TabWidth: 4
 IndentWidth: 4
 ContinuationIndentWidth: 4

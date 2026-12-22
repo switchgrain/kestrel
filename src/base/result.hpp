@@ -10,12 +10,12 @@ namespace kestrel {
 
 // What kind of failure occurred. A caller branches on this, never on the message text.
 enum class ErrorCode {
-	overflow, // an integer calculation left the range of its type
+    overflow, // an integer calculation left the range of its type
 };
 
 struct Error {
-	ErrorCode code;
-	std::string message; // for a person reading a log or a dialog; includes the offending values
+    ErrorCode code;
+    std::string message; // for a person reading a log or a dialog; includes the offending values
 };
 
 template <typename T>

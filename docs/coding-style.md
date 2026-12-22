@@ -40,7 +40,7 @@ These are defaults, not a syntax blacklist. An exception should state the concre
 
 Use meaningful names and domain vocabulary. Booleans should read naturally (is_valid, has_data). Include units/coordinate spaces in names when ambiguous (pressure_pa, elevation_m). Prefer full words unless abbreviations are conventional (ijk, csr, poro).
 
-Pin clang-format. Starting configuration: LLVM base, four-column tab indentation, 120-column limit, braces on control-flow bodies, left-aligned pointer markers, no namespace indentation, no compressed control flow. Validate the actual formatter keys for the pinned release and review a sample diff before adopting it. Formatting is mechanical; do not run unrelated reformatting during a feature change.
+Pin clang-format. Starting configuration: LLVM base, four-space indentation, 120-column limit, braces on control-flow bodies, left-aligned pointer markers, no namespace indentation, no compressed control flow. Validate the actual formatter keys for the pinned release and review a sample diff before adopting it. Formatting is mechanical; do not run unrelated reformatting during a feature change.
 
 Use .hpp/.cpp for first-party C++. Headers are self-contained; #pragma once; include the corresponding header first, then project, third-party and standard headers in consistent groups. No using namespace in public headers. Put nontrivial implementation in .cpp and file-local helpers in anonymous namespaces. Header templates and tiny accessors are natural exceptions. Include what you use; avoid transitively relying on unrelated headers.
 

@@ -8,8 +8,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # build/<preset>/compile_commands.json, re
 
 option(KESTREL_SANITIZE_ADDRESS "Build first-party code with AddressSanitizer" OFF)
 if(KESTREL_SANITIZE_ADDRESS)
-	# MSVC's run-time checks (/RTC1, a Debug default) cannot be combined with AddressSanitizer.
-	string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+    # MSVC's run-time checks (/RTC1, a Debug default) cannot be combined with AddressSanitizer.
+    string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
@@ -22,10 +22,10 @@ kestrel_check_toolchain_features()
 
 # --- base: types, errors and checked arithmetic. Depends on the standard library only.
 add_library(kestrel_base STATIC
-	src/base/checked_math.cpp
-	src/base/checked_math.hpp
-	src/base/result.hpp
-	src/base/types.hpp
+    src/base/checked_math.cpp
+    src/base/checked_math.hpp
+    src/base/result.hpp
+    src/base/types.hpp
 )
 target_include_directories(kestrel_base PUBLIC src) # first-party includes read "base/types.hpp"
 kestrel_first_party(kestrel_base)
@@ -39,8 +39,8 @@ kestrel_first_party(kestrel)
 enable_testing()
 
 add_executable(kestrel_base_tests
-	tests/base/checked_math_test.cpp
-	tests/support/check.hpp
+    tests/base/checked_math_test.cpp
+    tests/support/check.hpp
 )
 target_include_directories(kestrel_base_tests PRIVATE tests)
 target_link_libraries(kestrel_base_tests PRIVATE kestrel_base)

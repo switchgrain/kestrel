@@ -3,5 +3,5 @@
 static_assert(__cplusplus == 202302L, "first-party code must be compiled as C++23");
 
 int main() {
-	return 0;
+    return 0;
 }

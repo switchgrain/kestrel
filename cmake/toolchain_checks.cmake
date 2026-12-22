@@ -8,26 +8,26 @@
 # be satisfied by some other failure or by a warning that no longer stops the build.
 
 function(kestrel_probe name expectation)
-	try_compile(compiled
-		SOURCES "${PROJECT_SOURCE_DIR}/cmake/probes/${name}.cpp"
-		COMPILE_DEFINITIONS ${KESTREL_FIRST_PARTY_OPTIONS}
-		OUTPUT_VARIABLE output
-		NO_CACHE)
+    try_compile(compiled
+        SOURCES "${PROJECT_SOURCE_DIR}/cmake/probes/${name}.cpp"
+        COMPILE_DEFINITIONS ${KESTREL_FIRST_PARTY_OPTIONS}
+        OUTPUT_VARIABLE output
+        NO_CACHE)
 
-	if(expectation STREQUAL "compiles" AND NOT compiled)
-		message(FATAL_ERROR "Toolchain check '${name}' did not compile:\n${output}")
-	elseif(expectation STREQUAL "is_rejected" AND compiled)
-		message(FATAL_ERROR "Toolchain check '${name}' compiled, but the compiler must reject it.")
-	elseif(expectation STREQUAL "is_rejected" AND NOT (output MATCHES "C4834" AND output MATCHES "C2220"))
-		message(FATAL_ERROR "Toolchain check '${name}' failed for an unexpected reason:\n${output}")
-	endif()
-	message(STATUS "Toolchain check: ${name} ${expectation}")
+    if(expectation STREQUAL "compiles" AND NOT compiled)
+        message(FATAL_ERROR "Toolchain check '${name}' did not compile:\n${output}")
+    elseif(expectation STREQUAL "is_rejected" AND compiled)
+        message(FATAL_ERROR "Toolchain check '${name}' compiled, but the compiler must reject it.")
+    elseif(expectation STREQUAL "is_rejected" AND NOT (output MATCHES "C4834" AND output MATCHES "C2220"))
+        message(FATAL_ERROR "Toolchain check '${name}' failed for an unexpected reason:\n${output}")
+    endif()
+    message(STATUS "Toolchain check: ${name} ${expectation}")
 endfunction()
 
 function(kestrel_check_toolchain_features)
-	kestrel_probe(cxx23_mode compiles)
-	kestrel_probe(std_expected compiles)
-	kestrel_probe(std_span compiles)
-	kestrel_probe(std_print compiles)
-	kestrel_probe(nodiscard_ignored is_rejected)
+    kestrel_probe(cxx23_mode compiles)
+    kestrel_probe(std_expected compiles)
+    kestrel_probe(std_span compiles)
+    kestrel_probe(std_print compiles)
+    kestrel_probe(nodiscard_ignored is_rejected)
 endfunction()

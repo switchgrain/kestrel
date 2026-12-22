@@ -2,6 +2,6 @@
 #include <print>
 
 int main() {
-	std::println("{} {}", "probe", 23);
-	return 0;
+    std::println("{} {}", "probe", 23);
+    return 0;
 }

@@ -15,15 +15,15 @@ inline int failure_count = 0;
 
 inline void check(bool passed, std::string_view expression,
                   std::source_location where = std::source_location::current()) {
-	if (!passed) {
-		failure_count += 1;
-		std::println(stderr, "{}({}): check failed: {}", where.file_name(), where.line(), expression);
-	}
+    if (!passed) {
+        failure_count += 1;
+        std::println(stderr, "{}({}): check failed: {}", where.file_name(), where.line(), expression);
+    }
 }
 
 // The value a test's main returns.
 [[nodiscard]] inline int exit_code() {
-	return failure_count == 0 ? 0 : 1;
+    return failure_count == 0 ? 0 : 1;
 }
 
 } // namespace kestrel::test

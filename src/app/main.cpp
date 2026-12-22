@@ -4,6 +4,6 @@
 #include <print>
 
 int main() {
-	std::println("Kestrel {} (C++ {}, MSVC {})", KESTREL_VERSION, __cplusplus, _MSC_FULL_VER);
-	return 0;
+    std::println("Kestrel {} (C++ {}, MSVC {})", KESTREL_VERSION, __cplusplus, _MSC_FULL_VER);
+    return 0;
 }

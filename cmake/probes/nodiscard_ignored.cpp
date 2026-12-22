@@ -3,10 +3,10 @@
 #include <expected>
 
 [[nodiscard]] static std::expected<int, int> fallible() {
-	return 1;
+    return 1;
 }
 
 int main() {
-	fallible();
-	return 0;
+    fallible();
+    return 0;
 }
