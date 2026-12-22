@@ -47,13 +47,35 @@ add_library(kestrel_platform STATIC
 target_link_libraries(kestrel_platform PUBLIC kestrel_base PRIVATE SDL3::SDL3)
 kestrel_first_party(kestrel_platform)
 
+# The fonts in assets/fonts, written as C++ data by tools/fonts/generate.py whenever a font or the
+# script changes. The result is build output, not committed: nobody reads 900 KB of numbers.
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+set(font_files_folder "${CMAKE_BINARY_DIR}/generated/fonts")
+# The script names the files it reads. Each is a dependency whether or not it exists, so that a
+# font that goes missing stops the build instead of leaving the last copy built in.
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/fonts/generate.py" --list
+    OUTPUT_VARIABLE font_files OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY
+)
+add_custom_command(
+    OUTPUT "${font_files_folder}/font_files.cpp" "${font_files_folder}/font_files.hpp"
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/fonts/generate.py" "${font_files_folder}"
+    DEPENDS "${PROJECT_SOURCE_DIR}/tools/fonts/generate.py" ${font_files}
+    COMMENT "Writing the fonts as C++ data"
+    VERBATIM
+)
+
 # --- ui: the design system as Dear ImGui sees it. tokens.hpp is generated from
 # assets/design/tokens.json by `task tokens` and committed.
 add_library(kestrel_ui STATIC
+    "${font_files_folder}/font_files.cpp"
+    src/ui/fonts.cpp
+    src/ui/fonts.hpp
     src/ui/theme.cpp
     src/ui/theme.hpp
     src/ui/tokens.hpp
 )
+target_include_directories(kestrel_ui PRIVATE "${font_files_folder}")
 target_link_libraries(kestrel_ui PUBLIC kestrel_base imgui)
 kestrel_first_party(kestrel_ui)
 
@@ -104,7 +126,10 @@ kestrel_first_party(kestrel_app_tests)
 add_test(NAME app COMMAND kestrel_app_tests)
 
 add_executable(kestrel_ui_tests
+    tests/ui/fonts_test.cpp
     tests/ui/theme_test.cpp
+    tests/ui/ui_tests.cpp
+    tests/ui/ui_tests.hpp
     tests/support/check.hpp
 )
 target_include_directories(kestrel_ui_tests PRIVATE tests)
@@ -112,8 +137,9 @@ target_link_libraries(kestrel_ui_tests PRIVATE kestrel_ui)
 kestrel_first_party(kestrel_ui_tests)
 add_test(NAME ui COMMAND kestrel_ui_tests)
 
-# The token generator: its own tests, and that the committed header is what it writes today.
-find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+# The generators' own tests, and that the committed token header is what its generator writes today.
+add_test(NAME fonts_generator
+    COMMAND Python3::Interpreter -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/fonts" -p "*_test.py")
 add_test(NAME tokens_generator
     COMMAND Python3::Interpreter -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/tokens" -p "*_test.py")
 add_test(NAME tokens_are_up_to_date

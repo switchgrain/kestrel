@@ -13,8 +13,9 @@ include(FetchContent)
 # Version:  v1.93.0-docking, the version V1 uses.
 # Source:   https://github.com/ocornut/imgui/archive/refs/tags/v1.93.0-docking.zip
 # SHA-256:  302ccb19cf6ff803ebc970b4f96d59c95dd3a32169453ad5c503cab67c057992
-# Taken:    the core (imgui*.cpp, imgui*.h, imconfig.h, imstb_*.h), LICENSE.txt, and from backends/
-#           the SDL3 platform backend and the SDL GPU renderer backend with its shaders.
+# Taken:    the core (imgui*.cpp, imgui*.h, imconfig.h, imstb_*.h), LICENSE.txt, from backends/ the
+#           SDL3 platform backend and the SDL GPU renderer backend with its shaders, and from
+#           misc/freetype/ the loader that draws text with FreeType.
 # Changes:  none.
 # Licence:  MIT (third_party/imgui/LICENSE.txt).
 
@@ -55,7 +56,50 @@ FetchContent_Declare(SDL3
 )
 FetchContent_MakeAvailable(SDL3)
 
-# Dear ImGui has no build system; these are its source files and the two backends Kestrel uses.
+# --- FreeType: draws the text. Downloaded and built as a static library.
+#
+# Dear ImGui's own rasteriser leaves small text soft; FreeType applies the fonts' hinting, as V1
+# found for 13 px text.
+#
+# Version:  2.14.3, the version V1 uses.
+# Source:   the release's source archive, below. Savannah, FreeType's own host, could not be
+#           reached when this was pinned, so the checksum is of what SourceForge served and has
+#           not been compared with a second source.
+# Built:    without the optional parts that need libraries Kestrel does not have: bzip2 and
+#           Brotli compression, PNG glyphs, HarfBuzz. FreeType keeps its own copy of zlib.
+# Notices:  a Kestrel given to anyone must credit the FreeType Team in its documentation and keep
+#           the notices of the parts of FreeType listed in its LICENSE.TXT. Nothing packages
+#           these yet; that belongs to the release work.
+# Changes:  none.
+# Licence:  the FreeType Licence (LICENSE.TXT and docs/FTL.TXT in the archive), not the GPL.
+set(KESTREL_FREETYPE_VERSION "2.14.3")
+set(KESTREL_FREETYPE_SHA256 "36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f")
+
+set(FT_DISABLE_ZLIB ON CACHE BOOL "Do not look for a zlib outside FreeType; it keeps its own copy" FORCE)
+set(FT_DISABLE_BZIP2 ON CACHE BOOL "No bzip2-compressed fonts" FORCE)
+set(FT_DISABLE_PNG ON CACHE BOOL "No PNG glyphs" FORCE)
+set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "No HarfBuzz" FORCE)
+set(FT_DISABLE_BROTLI ON CACHE BOOL "No WOFF2 fonts" FORCE)
+
+set(KESTREL_FREETYPE_ARCHIVE "${PROJECT_SOURCE_DIR}/.downloads/freetype-${KESTREL_FREETYPE_VERSION}.tar.xz")
+file(DOWNLOAD
+    "https://downloads.sourceforge.net/project/freetype/freetype2/${KESTREL_FREETYPE_VERSION}/freetype-${KESTREL_FREETYPE_VERSION}.tar.xz"
+    "${KESTREL_FREETYPE_ARCHIVE}"
+    EXPECTED_HASH "SHA256=${KESTREL_FREETYPE_SHA256}"
+)
+
+FetchContent_Declare(freetype
+    URL "${KESTREL_FREETYPE_ARCHIVE}"
+    URL_HASH "SHA256=${KESTREL_FREETYPE_SHA256}"
+    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+    EXCLUDE_FROM_ALL
+    SYSTEM
+)
+FetchContent_MakeAvailable(freetype)
+
+# Dear ImGui has no build system; these are its source files, the two backends Kestrel uses and its
+# FreeType loader. IMGUI_ENABLE_FREETYPE makes that loader the one Dear ImGui draws text with; it
+# is PUBLIC because Dear ImGui's headers read it too, to choose the default loader.
 add_library(imgui STATIC
     third_party/imgui/imgui.cpp
     third_party/imgui/imgui_demo.cpp
@@ -64,7 +108,9 @@ add_library(imgui STATIC
     third_party/imgui/imgui_widgets.cpp
     third_party/imgui/backends/imgui_impl_sdl3.cpp
     third_party/imgui/backends/imgui_impl_sdlgpu3.cpp
+    third_party/imgui/misc/freetype/imgui_freetype.cpp
 )
+target_compile_definitions(imgui PUBLIC IMGUI_ENABLE_FREETYPE)
 # SYSTEM: Kestrel's warning options do not apply to these headers where first-party code includes them.
 target_include_directories(imgui SYSTEM PUBLIC third_party/imgui third_party/imgui/backends)
-target_link_libraries(imgui PUBLIC SDL3::SDL3)
+target_link_libraries(imgui PUBLIC SDL3::SDL3 PRIVATE freetype)

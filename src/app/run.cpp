@@ -6,6 +6,7 @@
 #include "base/log.hpp"
 #include "base/types.hpp"
 #include "platform/places.hpp"
+#include "ui/fonts.hpp"
 #include "ui/theme.hpp"
 
 #include <SDL3/SDL_error.h>
@@ -219,6 +220,11 @@ int start_and_run(std::span<const std::string_view> arguments) {
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr; // Kestrel will keep the layout itself; Dear ImGui must not write imgui.ini
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable;
+
+    if (!ui::load_fonts()) {
+        KESTREL_ERROR("Could not load Kestrel's fonts");
+        return EXIT_FAILED;
+    }
 
     // The design system's sizes and colours, at the scale the display has at start-up; a window
     // moved to a display of another scale keeps it. SDL returns 0 when it cannot tell the scale.

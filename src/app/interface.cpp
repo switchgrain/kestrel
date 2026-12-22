@@ -1,6 +1,7 @@
 #include "app/interface.hpp"
 
 #include "base/log.hpp"
+#include "ui/fonts.hpp"
 
 #include <SDL3/SDL_gpu.h>
 #include <imgui.h>
@@ -72,6 +73,38 @@ void build_default_layout(ImGuiID dock_space, ImVec2 size) {
     KESTREL_INFO("Built the default layout with {} panes", std::size(PANES));
 }
 
+// Until the document area has documents, it shows what is running and the design system's text
+// styles, with the Greek and the arrows that come from the fallback fonts.
+void build_text_sample(SDL_GPUDevice* device) {
+    ui::push_text(ui::Text::display);
+    ImGui::Text("Kestrel %s", KESTREL_VERSION);
+    ui::pop_text();
+
+    ImGui::Text("Dear ImGui %s, drawn by SDL's %s backend", IMGUI_VERSION, SDL_GetGPUDeviceDriver(device));
+
+    struct Sample {
+        ui::Text style;
+        const char* text;
+    };
+    const Sample samples[] = {
+        {ui::Text::title, "Title: Make a property"},
+        {ui::Text::heading, "Heading: Porosity and permeability"},
+        {ui::Text::body, "Body: \u03c6 = 0.25 and k = 150 mD, so Sw \u2264 1 \u2192 flow"},
+        {ui::Text::body_strong, "Body strong: 113344 active cells"},
+        {ui::Text::label, "Label: Net to gross"},
+        {ui::Text::caption, "Caption: last saved 10:43"},
+        {ui::Text::overline, "OVERLINE: RESULTS"},
+        {ui::Text::data, "Data: 455350  6781550  2002.5  0.102347  \u03b1\u03b2\u03b3 \u2192 \u2264"},
+        {ui::Text::data_lg, "Data large: 0.01529"},
+        {ui::Text::code, "Code: grid = ks.grids['NORNE']"},
+    };
+    for (const Sample& sample : samples) {
+        ui::push_text(sample.style);
+        ImGui::TextUnformatted(sample.text);
+        ui::pop_text();
+    }
+}
+
 } // namespace
 
 void build_interface(SDL_GPUDevice* device) {
@@ -88,9 +121,7 @@ void build_interface(SDL_GPUDevice* device) {
         // End is required even when Begin returns false, as it does for a hidden tab.
         if (ImGui::Begin(pane.title)) {
             if (pane.dock == Dock::document) {
-                ImGui::Text("Kestrel %s", KESTREL_VERSION);
-                ImGui::Text("Dear ImGui %s, drawn by SDL's %s backend", IMGUI_VERSION, SDL_GetGPUDeviceDriver(device));
-                ImGui::Text("%.1f ms a frame", 1000.0F / ImGui::GetIO().Framerate);
+                build_text_sample(device);
             } else {
                 ImGui::TextDisabled("%s comes in a later phase.", pane.title);
             }

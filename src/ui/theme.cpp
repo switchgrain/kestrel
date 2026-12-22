@@ -1,5 +1,7 @@
 #include "ui/theme.hpp"
 
+#include "ui/fonts.hpp"
+
 namespace kestrel::ui {
 
 namespace {
@@ -35,7 +37,7 @@ void apply_theme(Theme theme, float scale) {
     // The mapping below is V1's (src/ui/theme.odin at 60d688b3), which was tuned against the
     // design system's previews.
     ImGuiStyle style;
-    const float body_text = TEXT_STYLES[static_cast<int>(Text::body)].size;
+    const float body_text = text_pixels(Text::body);
     style.FontSizeBase = body_text;
     style.WindowPadding = ImVec2(SPACE_3, SPACE_3);
     style.FramePadding = ImVec2(SPACE_2, (SIZE_CONTROL - body_text) / 2.0F);

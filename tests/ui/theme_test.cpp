@@ -1,5 +1,7 @@
 #include "support/check.hpp"
+#include "ui/fonts.hpp"
 #include "ui/theme.hpp"
+#include "ui/ui_tests.hpp"
 
 #include <cmath>
 
@@ -68,11 +70,15 @@ void sizes_follow_the_scale_without_compounding() {
     KESTREL_CHECK(ImGui::GetStyle().WindowMinSize.x == unscaled * 2.0F);
     KESTREL_CHECK(ImGui::GetStyle().WindowPadding.x == ui::SPACE_3 * 2.0F);
     KESTREL_CHECK(ImGui::GetStyle().FontScaleDpi == 2.0F);
+
+    // The base font size is the body text's as Dear ImGui must be asked for it, 16.9, not CSS's 13.
+    KESTREL_CHECK(ImGui::GetStyle().FontSizeBase == ui::text_pixels(ui::Text::body));
+    KESTREL_CHECK(ImGui::GetStyle().FontSizeBase > 16.0F);
 }
 
 } // namespace
 
-int main() {
+void test_theme() {
     a_colour_is_read_as_red_green_blue_alpha();
     a_colour_that_refers_to_another_has_its_value();
 
@@ -82,6 +88,4 @@ int main() {
     a_hover_colour_is_the_overlay_on_its_surface();
     sizes_follow_the_scale_without_compounding();
     ImGui::DestroyContext();
-
-    return kestrel::test::exit_code();
 }

@@ -11,8 +11,9 @@ Start with [AGENTS.md](AGENTS.md), then the four documents in [docs/](docs/).
   versions of Windows ignore.
 - Visual Studio 2026 or its Build Tools, with the "Desktop development with C++" workload: MSVC
   toolset 14.52, Windows SDK 10.0.26100.0, and the bundled CMake, Ninja, clang-format and clang-tidy.
-- An internet connection the first time a preset is configured: the SDL3 source archive is downloaded
-  into `.downloads/`, checked against a recorded SHA-256, and kept there for later builds.
+- An internet connection the first time a preset is configured: the SDL3 and FreeType
+  source archives are downloaded into `.downloads/`, checked against recorded SHA-256 values, and
+  kept there for later builds.
 - Python 3.10 or later on `PATH`, standard library only: for the generators under `tools/` and the tests that
   check their output. Configuring looks for it.
 - Git, on `PATH`. The `format`, `format:check` and `tidy` tasks ask it for the list of source files.
@@ -65,9 +66,10 @@ and build again. Nothing detects those changes.
 | `src/platform/` | What Kestrel asks of the operating system, through SDL3: the settings folder |
 | `src/ui/` | The design system as Dear ImGui sees it: the generated tokens and the theme |
 | `assets/design/` | The design system's own files, copied in: `tokens.json` |
+| `assets/fonts/` | Geist, Geist Mono and the Noto fallbacks, with their licences. The build writes the fonts, not the licences, into the program |
 | `src/app/` | The command line, start-up and the event loop, and the executable's `main` |
 | `tests/` | A folder for each module under `src/` that has tests, and `support/` for the test harness |
-| `tools/` | `with-msvc.cmd`, the build-environment wrapper, `capture-window.ps1`, which pictures the window, and `tokens/`, the design-token generator |
+| `tools/` | `with-msvc.cmd`, the build-environment wrapper, `capture-window.ps1`, which pictures the window, `tokens/`, the design-token generator, and `fonts/`, which writes the fonts as C++ data during the build |
 | `docs/` | Policy documents, and `notes/` for records such as the bootstrap report |
 | `build/` | Generated output, one folder per preset. Not in Git |
 | `.downloads/` | Source archives of downloaded dependencies. Not in Git |

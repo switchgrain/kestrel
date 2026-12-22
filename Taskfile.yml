@@ -92,7 +92,7 @@ tasks:
   # form it understands and its complaint about the unknown switch is turned off.
   tidy:
     desc: Run clang-tidy on the compiled first-party files and the headers they include
-    deps: [configured]
+    deps: [build] # the build writes the font data that src/ui/fonts.cpp includes
     cmds:
       - >-
         {{.MSVC}} clang-tidy -p build/{{.PRESET}} --quiet
