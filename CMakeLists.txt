@@ -52,6 +52,8 @@ kestrel_first_party(kestrel_platform)
 add_library(kestrel_app STATIC
     src/app/arguments.cpp
     src/app/arguments.hpp
+    src/app/frame.cpp
+    src/app/frame.hpp
     src/app/run.cpp
     src/app/run.hpp
 )
@@ -89,21 +91,23 @@ target_link_libraries(kestrel_app_tests PRIVATE kestrel_app)
 kestrel_first_party(kestrel_app_tests)
 add_test(NAME app COMMAND kestrel_app_tests)
 
-# The two tests below run the executable through cmake/run_and_expect.cmake, which checks the
+# The tests below run the executable through cmake/run_and_expect.cmake, which checks the
 # exact exit code and what the run wrote. They have a short time limit, so that a Kestrel that
 # never leaves its event loop fails the test instead of holding it for CTest's default of 25
 # minutes. Each has a settings folder of its own, so that a test never writes to the user's.
 set(run_and_expect "${PROJECT_SOURCE_DIR}/cmake/run_and_expect.cmake")
 
-# Kestrel opens a real window, runs exactly three turns of its event loop and exits with 0; its
-# log says so. It needs a desktop session: the video driver is named, so that SDL cannot fall back
+# Kestrel opens a real window, starts the GPU, draws into the window, runs exactly three turns of
+# its event loop and exits with 0; its log says so. It does not show what the picture looks like
+# or that the window became visible. It needs a desktop session: the video driver is named, so that SDL cannot fall back
 # on one that draws nothing. The folder's name has a character outside ASCII, to show that such a
 # path survives the command line.
 set(window_settings "${CMAKE_BINARY_DIR}/test-settings-井")
 add_test(NAME app_window
     COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=0 "-DEXPECT_FILE=${window_settings}/kestrel.log"
-            "-DEXPECT_TEXT_1= Opened the window, " "-DEXPECT_TEXT_2= Left the event loop after 3 turns"
-            -P "${run_and_expect}" -- $<TARGET_FILE:kestrel> --frames 3 --settings-folder "${window_settings}")
+            "-DEXPECT_TEXT_1= Opened the window, " "-DEXPECT_TEXT_2= Drew a frame"
+            "-DEXPECT_TEXT_3= Left the event loop after 3 turns" -P "${run_and_expect}"
+            -- $<TARGET_FILE:kestrel> --frames 3 --log-level debug --settings-folder "${window_settings}")
 set_tests_properties(app_window PROPERTIES LABELS "window" ENVIRONMENT "SDL_VIDEO_DRIVER=windows")
 
 # An argument Kestrel does not know is refused with exit code 2 before anything is opened: the
@@ -113,4 +117,21 @@ add_test(NAME app_refuses_an_unknown_argument
     COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=2 "-DEXPECT_NO_FILE=${refused_settings}" -P "${run_and_expect}"
             -- $<TARGET_FILE:kestrel> --settings-folder "${refused_settings}" --no-such-argument)
 
-set_tests_properties(app_window app_refuses_an_unknown_argument PROPERTIES TIMEOUT 30)
+# Without video, and with video but without a GPU, Kestrel says why and exits with 1. A driver
+# name that does not exist stands for a machine that has none.
+set(no_video_settings "${CMAKE_BINARY_DIR}/test-settings-no-video")
+add_test(NAME app_stops_without_video
+    COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=1 "-DEXPECT_FILE=${no_video_settings}/kestrel.log"
+            "-DEXPECT_TEXT_1= Could not start video: " -P "${run_and_expect}"
+            -- $<TARGET_FILE:kestrel> --frames 3 --settings-folder "${no_video_settings}")
+set_tests_properties(app_stops_without_video PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=no-such-driver")
+
+set(no_gpu_settings "${CMAKE_BINARY_DIR}/test-settings-no-gpu")
+add_test(NAME app_stops_without_a_gpu
+    COMMAND "${CMAKE_COMMAND}" -DEXPECT_EXIT=1 "-DEXPECT_FILE=${no_gpu_settings}/kestrel.log"
+            "-DEXPECT_TEXT_1= Could not start the GPU: " -P "${run_and_expect}"
+            -- $<TARGET_FILE:kestrel> --frames 3 --settings-folder "${no_gpu_settings}")
+set_tests_properties(app_stops_without_a_gpu PROPERTIES LABELS "window" ENVIRONMENT "SDL_GPU_DRIVER=no-such-driver")
+
+set_tests_properties(app_window app_refuses_an_unknown_argument app_stops_without_video app_stops_without_a_gpu
+    PROPERTIES TIMEOUT 30)

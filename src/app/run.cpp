@@ -1,6 +1,7 @@
 #include "app/run.hpp"
 
 #include "app/arguments.hpp"
+#include "app/frame.hpp"
 #include "base/defer.hpp"
 #include "base/log.hpp"
 #include "base/types.hpp"
@@ -8,11 +9,15 @@
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_log.h>
 #include <SDL3/SDL_rect.h>
 #include <SDL3/SDL_version.h>
 #include <SDL3/SDL_video.h>
 #include <imgui.h>
+#include <imgui_impl_sdl3.h>
+#include <imgui_impl_sdlgpu3.h>
 
 #include <algorithm>
 #include <exception>
@@ -67,8 +72,10 @@ SDL_Window* create_window() {
         height = std::min(height, desktop.h * 9 / 10);
     }
 
-    SDL_Window* window =
-        SDL_CreateWindow("Kestrel", width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    // Hidden until the first frame has been attempted, so that it does not appear before Kestrel
+    // can draw. The first picture may still be only the background.
+    SDL_Window* window = SDL_CreateWindow("Kestrel", width, height,
+                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     if (window == nullptr) {
         KESTREL_ERROR("Could not create the window: {}", SDL_GetError());
         return nullptr;
@@ -77,23 +84,40 @@ SDL_Window* create_window() {
     return window;
 }
 
-// Returns when the window is closed, or after `frames` turns if that is given.
-void run_event_loop(std::optional<int> frames) {
-    // With nothing to draw yet, a turn is one wait for an event. The wait ends at once when an
-    // event arrives, so the window answers promptly, and otherwise after this long.
+// Draws frames and handles events until the window is closed, or for `frames` turns. Returns
+// false if a frame could not be drawn.
+bool run_event_loop(SDL_Window* window, SDL_GPUDevice* device, std::optional<int> frames) {
+    // Dear ImGui needs a few frames after an input to settle: a click opens a menu on the next
+    // frame, for instance. So input is followed by this many frames drawn without waiting.
+    // Otherwise a turn waits for an event, at most this long, and then draws once.
+    constexpr int FRAMES_AFTER_INPUT = 3;
     constexpr Sint32 LONGEST_WAIT_MS = 100;
 
     i64 turns = 0;
+    int frames_owed = FRAMES_AFTER_INPUT;
     bool running = true;
     while (running) {
         SDL_Event event;
-        bool has_event = SDL_WaitEventTimeout(&event, LONGEST_WAIT_MS);
+        bool has_event = SDL_WaitEventTimeout(&event, frames_owed > 0 ? 0 : LONGEST_WAIT_MS);
         while (has_event) {
+            ImGui_ImplSDL3_ProcessEvent(&event);
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 running = false;
             }
+            frames_owed = FRAMES_AFTER_INPUT;
             has_event = SDL_PollEvent(&event);
         }
+        if (!running) {
+            break; // closed: no frame for a window that is going away
+        }
+
+        if (!draw_frame(window, device)) {
+            return false;
+        }
+        if (turns == 0) {
+            SDL_ShowWindow(window);
+        }
+        frames_owed = std::max(frames_owed - 1, 0);
 
         turns += 1;
         if (frames && turns >= *frames) {
@@ -101,6 +125,22 @@ void run_event_loop(std::optional<int> frames) {
         }
     }
     KESTREL_INFO("Left the event loop after {} turns", turns);
+    return true;
+}
+
+// Sends what SDL itself logs, such as the GPU's debug messages, into Kestrel's log. SDL calls
+// this from C code, which an exception must never pass through.
+void log_from_sdl(void*, int, SDL_LogPriority priority, const char* message) {
+    try {
+        if (priority >= SDL_LOG_PRIORITY_ERROR) {
+            KESTREL_ERROR("SDL: {}", message);
+        } else if (priority >= SDL_LOG_PRIORITY_WARN) {
+            KESTREL_WARNING("SDL: {}", message);
+        } else {
+            KESTREL_DEBUG("SDL: {}", message);
+        }
+    } catch (const std::exception&) {
+    }
 }
 
 // Everything Kestrel does, in order. Each thing acquired is released by the KESTREL_DEFER after
@@ -128,6 +168,11 @@ int start_and_run(std::span<const std::string_view> arguments) {
         return EXIT_FAILED;
     }
 
+    SDL_SetLogOutputFunction(log_from_sdl, nullptr);
+    // SDL passes on only errors from its GPU code unless asked. Its warnings matter: one of them
+    // says that a debug build is running without the GPU's validation.
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_GPU, SDL_LOG_PRIORITY_WARN);
+
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         KESTREL_ERROR("Could not start video: {}", SDL_GetError());
         return EXIT_FAILED;
@@ -140,7 +185,78 @@ int start_and_run(std::span<const std::string_view> arguments) {
     }
     KESTREL_DEFER { SDL_DestroyWindow(window); };
 
-    run_event_loop(parsed->frames);
+    // The GPU device. Kestrel's shaders will be SPIR-V for Vulkan and DXIL for Direct3D 12; Dear
+    // ImGui's own are DXBC on Direct3D 12. SDL picks the backend; SDL_GPU_DRIVER overrides it.
+    // A debug build asks for the GPU's validation; what SDL reports of it arrives through
+    // log_from_sdl.
+#ifdef NDEBUG
+    const bool validate = false;
+#else
+    const bool validate = true;
+#endif
+    SDL_GPUDevice* device = SDL_CreateGPUDevice(
+        SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL, validate, nullptr);
+    if (device == nullptr) {
+        KESTREL_ERROR("Could not start the GPU: {}", SDL_GetError());
+        return EXIT_FAILED;
+    }
+    KESTREL_DEFER { SDL_DestroyGPUDevice(device); };
+
+    // Gives the window a swapchain, the pictures that frames are drawn into, on this device.
+    if (!SDL_ClaimWindowForGPUDevice(device, window)) {
+        KESTREL_ERROR("Could not connect the window to the GPU: {}", SDL_GetError());
+        return EXIT_FAILED;
+    }
+    KESTREL_DEFER { SDL_ReleaseWindowFromGPUDevice(device, window); };
+    KESTREL_INFO("Drawing with SDL's {} backend", SDL_GetGPUDeviceDriver(device));
+
+    // Dear ImGui: its context, then the backend that feeds it SDL's input, then the backend that
+    // draws it with the GPU device.
+    ImGui::CreateContext();
+    KESTREL_DEFER { ImGui::DestroyContext(); };
+
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr; // Kestrel will keep the layout itself; Dear ImGui must not write imgui.ini
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+
+    // Sizes and text follow the scale the display has at start-up; a window moved to a display
+    // of another scale keeps it. V1's colours and fonts come with the theme.
+    const float scale = SDL_GetWindowDisplayScale(window);
+    if (scale > 0.0F) {
+        ImGui::GetStyle().ScaleAllSizes(scale);
+        ImGui::GetStyle().FontScaleDpi = scale;
+    }
+
+    if (!ImGui_ImplSDL3_InitForSDLGPU(window)) {
+        KESTREL_ERROR("Could not connect Dear ImGui to the window");
+        return EXIT_FAILED;
+    }
+    KESTREL_DEFER { ImGui_ImplSDL3_Shutdown(); };
+
+    ImGui_ImplSDLGPU3_InitInfo drawing = {};
+    drawing.Device = device;
+    drawing.ColorTargetFormat = SDL_GetGPUSwapchainTextureFormat(device, window);
+    drawing.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
+    if (drawing.ColorTargetFormat == SDL_GPU_TEXTUREFORMAT_INVALID) {
+        KESTREL_ERROR("Could not read the format of the window's pictures: {}", SDL_GetError());
+        return EXIT_FAILED;
+    }
+    if (!ImGui_ImplSDLGPU3_Init(&drawing)) {
+        KESTREL_ERROR("Could not connect Dear ImGui to the GPU");
+        return EXIT_FAILED;
+    }
+    KESTREL_DEFER { ImGui_ImplSDLGPU3_Shutdown(); };
+
+    if (!run_event_loop(window, device, parsed->frames)) {
+        return EXIT_FAILED;
+    }
+
+    // The GPU works behind the program; this waits for the last frames to finish. It fails if the
+    // GPU was lost meanwhile, which must not be reported as a successful run.
+    if (!SDL_WaitForGPUIdle(device)) {
+        KESTREL_ERROR("The GPU did not finish its work: {}", SDL_GetError());
+        return EXIT_FAILED;
+    }
     return EXIT_OK;
 }
 
